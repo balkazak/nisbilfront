@@ -298,22 +298,23 @@ button {
 /* Mobile Touch & Layout Optimizations */
 @media (max-width: 768px) {
   .container {
-    padding: 0 16px;
+    padding: 0 8px;
   }
   button {
-    padding: 10px 18px;
+    padding: 10px 16px;
     font-size: 0.9rem;
   }
   .btn-cyber {
-    padding: 12px 22px;
+    padding: 12px 20px;
     font-size: 0.92rem;
   }
   .card {
-    padding: 18px 14px;
-    border-radius: 14px;
+    padding: 12px 10px;
+    border-radius: 12px;
+    margin-bottom: 12px;
   }
   .glass-cyber-card {
-    padding: 20px 16px;
-    border-radius: 16px;
+    padding: 14px 12px;
+    border-radius: 14px;
   }
 }

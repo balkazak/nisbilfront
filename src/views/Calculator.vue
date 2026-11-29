@@ -599,6 +599,22 @@ const resetBil = () => {
   }
 }
 
+@media (max-width: 768px) {
+  .container {
+    padding: 16px 8px;
+  }
+  .hero-section {
+    margin-bottom: 18px;
+  }
+  .hero-section h1 {
+    font-size: 1.8rem;
+  }
+  .card {
+    padding: 14px 10px;
+    border-radius: 14px;
+  }
+}
+
 @media (max-width: 600px) {
   .form-grid {
     grid-template-columns: 1fr;

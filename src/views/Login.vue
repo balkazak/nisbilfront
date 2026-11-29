@@ -172,4 +172,14 @@ const handleLogin = async () => {
     opacity: 1;
   }
 }
+
+@media (max-width: 768px) {
+  .login-container {
+    padding: 10px;
+  }
+  .login-card {
+    padding: 24px 16px;
+    border-radius: 18px;
+  }
+}
 </style>

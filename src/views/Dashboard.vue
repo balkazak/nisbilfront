@@ -221,9 +221,13 @@ const logout = () => {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .content {
-    padding: 15px;
+    padding: 10px 8px;
+  }
+  .top-bar {
+    margin-bottom: 16px;
+    padding-bottom: 10px;
   }
   .top-bar h3 {
     font-size: 1rem;

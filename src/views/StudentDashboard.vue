@@ -2944,7 +2944,40 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
   .content {
-    padding: 16px 12px;
+    padding: 8px 6px;
+  }
+  .mobile-header {
+    padding: 10px 12px;
+    margin: -8px -6px 10px -6px;
+  }
+  .video-area {
+    padding: 10px 8px;
+    border-radius: 12px;
+  }
+  .course-progress-banner {
+    padding: 12px 10px;
+    border-radius: 12px;
+  }
+  .course-card {
+    padding: 14px 12px;
+    height: auto;
+    min-height: 150px;
+  }
+  .course-grid {
+    gap: 12px;
+  }
+  .info-banner {
+    padding: 10px 12px;
+    font-size: 0.88rem;
+  }
+  .title-lg {
+    font-size: 1.35rem;
+    margin-bottom: 14px;
+  }
+  .styled-table th,
+  .styled-table td {
+    padding: 10px 8px;
+    font-size: 0.85rem;
   }
 }
 

@@ -1336,6 +1336,7 @@ onMounted(() => {
   .result-history-card {
     flex-direction: column;
     align-items: flex-start;
+    padding: 14px 12px;
   }
   .rh-right {
     width: 100%;
@@ -1345,10 +1346,24 @@ onMounted(() => {
     align-items: flex-start;
   }
   .analysis-hero {
-    padding: 18px;
+    padding: 14px 12px;
+  }
+  .weak-topics-card {
+    padding: 12px;
   }
   .category-block {
-    padding: 16px;
+    padding: 12px 10px;
+  }
+  .topic-table th,
+  .topic-table td {
+    padding: 8px 6px;
+    font-size: 0.84rem;
+  }
+  .modal-overlay {
+    padding: 8px;
+  }
+  .modal-topic-review {
+    padding: 14px 12px;
   }
 }
 </style>

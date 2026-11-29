@@ -199,17 +199,25 @@ const onCompleted = () => {
 }
 
 @media (max-width: 768px) {
+  .container {
+    padding: 20px 8px;
+  }
+  .container.full-width {
+    padding: 8px 6px;
+  }
   .trial-card {
-    padding: 40px 20px;
+    padding: 24px 14px;
+    border-radius: 18px;
   }
   .title {
-    font-size: 2.2rem;
+    font-size: 2rem;
   }
   .test-info {
-    gap: 20px;
+    gap: 12px;
   }
   .info-item {
     font-size: 0.9rem;
+    padding: 12px 14px;
   }
 }
 </style>

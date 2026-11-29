@@ -214,7 +214,7 @@
 
     <!-- Test Taking Screen -->
     <div v-else class="test-content">
-      <div class="header sticky-header">
+      <div class="header">
         <div class="flex justify-between items-center mb-2 header-top">
           <h3 class="test-title">{{ test.title }}</h3>
           <div class="flex gap-3 align-center">
@@ -840,11 +840,6 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
-.sticky-header {
-  position: sticky;
-  top: 10px;
-  z-index: 100;
-}
 .header-top {
   display: flex;
   justify-content: space-between;
@@ -1279,34 +1274,88 @@ onBeforeUnmount(() => {
 }
 
 /* Mobile Options Grid & Header */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .test-runner-container {
+    padding-bottom: 24px;
+  }
   .options-list {
     grid-template-columns: 1fr !important;
-    gap: 12px !important;
+    gap: 10px !important;
   }
   .option-label {
-    padding: 14px 16px !important;
+    padding: 10px !important;
+    border-radius: 10px;
+  }
+  .option-letter-badge {
+    width: 26px;
+    height: 26px;
+    font-size: 0.82rem;
+    margin-right: 8px;
+    border-radius: 6px;
+  }
+  .radio-wrapper {
+    min-width: 20px;
+    margin-right: 8px;
+  }
+  .custom-radio {
+    width: 19px;
+    height: 19px;
   }
   .header {
-    padding: 12px 14px !important;
+    padding: 10px !important;
     border-radius: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
-  .sticky-header {
-    top: 0;
+  .question-nav-strip {
+    padding: 8px 10px;
   }
   .header-top {
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
+    gap: 8px;
   }
   .test-title {
-    font-size: 1.15rem;
+    font-size: 1.08rem;
     width: 100%;
+  }
+  .questions-list {
+    gap: 14px;
+  }
+  .question-block {
+    padding: 12px 10px;
+    border-radius: 12px;
+  }
+  .q-content {
+    margin-bottom: 14px;
+  }
+  .q-text {
+    font-size: 1.05rem;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+  .result-card {
+    padding: 18px 12px;
+    border-radius: 14px;
+  }
+  .review-stats-grid {
+    gap: 8px;
+  }
+  .stat-pill {
+    padding: 8px 10px;
+    gap: 6px;
   }
   .review-header {
     flex-direction: column;
     align-items: flex-start;
+    padding: 12px;
+  }
+  .review-card {
+    padding: 12px 10px;
+    border-radius: 12px;
+  }
+  .review-option {
+    padding: 10px;
+    gap: 8px;
   }
 }
 

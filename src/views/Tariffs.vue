@@ -412,14 +412,27 @@ const submitApplication = async () => {
 }
 
 @media (max-width: 768px) {
+  .container {
+    padding: 16px 8px;
+  }
+  .hero-section {
+    margin-bottom: 18px;
+  }
   .hero-section h1 {
-    font-size: 2rem;
+    font-size: 1.8rem;
   }
   .pricing-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .pricing-card {
+    padding: 18px 14px;
+    border-radius: 16px;
   }
   .application-card {
-    padding: 30px 20px;
+    padding: 18px 12px;
+    border-radius: 16px;
   }
 }
 </style>
