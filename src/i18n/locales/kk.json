@@ -196,7 +196,13 @@
     "currentPosition": "Сіз тоқтаған жеріңіз",
     "prevLesson": "Алдыңғы сабақ",
     "nextLesson": "Келесі сабақ",
-    "markDone": "Өтілді деп белгілеу"
+    "markDone": "Өтілді деп белгілеу",
+    "searchTestsPlaceholder": "Тестті атауы бойынша іздеу...",
+    "filterAll": "Барлығы",
+    "filterOwned": "Қолжетімді",
+    "filterLocked": "Ақылы",
+    "filterReset": "Тазалау",
+    "noTestsFound": "Таңдалған сүзгі бойынша тесттер табылмады."
   },
   "admin": {
     "courses": "Курстар",

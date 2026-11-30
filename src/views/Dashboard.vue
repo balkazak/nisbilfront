@@ -116,6 +116,7 @@ const selectTab = (tab) => {
 
 const logout = () => {
   localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
   localStorage.removeItem("user");
   router.push("/");
 };

@@ -134,51 +134,147 @@
           💡 {{ t("dashboard.earnCoinsPrompt") }}
         </div>
 
-        <div class="course-grid">
+        <!-- Student Test Filter Bar -->
+        <div class="student-filter-bar card mb-4">
+          <div class="filter-search-wrap">
+            <span class="search-icon">🔍</span>
+            <input
+              v-model="testSearchQuery"
+              type="text"
+              class="filter-search-input"
+              :placeholder="t('dashboard.searchTestsPlaceholder')"
+            />
+            <button
+              v-if="testSearchQuery"
+              type="button"
+              class="btn-clear-search"
+              @click="testSearchQuery = ''"
+            >
+              &times;
+            </button>
+          </div>
+
+          <div class="filter-pills-row">
+            <div class="filter-group-pills">
+              <button
+                type="button"
+                class="filter-chip"
+                :class="{ active: testCategoryFilter === 'all' }"
+                @click="testCategoryFilter = 'all'"
+              >
+                {{ t("dashboard.filterAll") }} ({{ nonTrialStandaloneTests.length }})
+              </button>
+              <button
+                type="button"
+                class="filter-chip"
+                :class="{ active: testCategoryFilter === 'nis' }"
+                @click="testCategoryFilter = 'nis'"
+              >
+                🏛️ НИШ
+              </button>
+              <button
+                type="button"
+                class="filter-chip"
+                :class="{ active: testCategoryFilter === 'bil' }"
+                @click="testCategoryFilter = 'bil'"
+              >
+                🏫 БИЛ
+              </button>
+              <button
+                type="button"
+                class="filter-chip"
+                :class="{ active: testCategoryFilter === 'standard' }"
+                @click="testCategoryFilter = 'standard'"
+              >
+                📘 {{ t("resultsView.categoryStandard") }}
+              </button>
+            </div>
+
+            <div class="filter-group-pills">
+              <button
+                type="button"
+                class="filter-chip chip-secondary"
+                :class="{ active: testAccessFilter === 'all' }"
+                @click="testAccessFilter = 'all'"
+              >
+                {{ t("dashboard.filterAll") }}
+              </button>
+              <button
+                type="button"
+                class="filter-chip chip-secondary"
+                :class="{ active: testAccessFilter === 'owned' }"
+                @click="testAccessFilter = 'owned'"
+              >
+                ✅ {{ t("dashboard.filterOwned") }}
+              </button>
+              <button
+                type="button"
+                class="filter-chip chip-secondary"
+                :class="{ active: testAccessFilter === 'locked' }"
+                @click="testAccessFilter = 'locked'"
+              >
+                🟡 {{ t("dashboard.filterLocked") }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="course-grid test-cards-grid">
           <div
-            v-for="test in standaloneTests"
+            v-for="test in filteredStandaloneTests"
             :key="test.id"
-            class="card course-card animate-scale"
+            class="card course-card test-item-card animate-scale"
             @click="openStandaloneTest(test)"
           >
             <div class="card-content">
-              <h3>{{ test.title }}</h3>
-              <p>{{ test.description || "Без описания" }}</p>
-              <div class="test-badges-row mt-2 flex gap-2 flex-wrap items-center">
-                <span v-if="test.category === 'nis'" class="badge-nis">🏛️ {{ t("testManagement.categoryNIS") || 'НИШ' }}</span>
-                <span v-else-if="test.category === 'bil'" class="badge-bil">🏫 {{ t("testManagement.categoryBIL") || 'БИЛ' }}</span>
+              <div class="test-badges-row">
+                <span v-if="test.category === 'nis'" class="badge-nis">🏛️ НИШ</span>
+                <span v-else-if="test.category === 'bil'" class="badge-bil">🏫 БИЛ</span>
                 <span class="badge-blue" v-if="test.time_limit"
                   >⏱ {{ test.time_limit }} {{ t("trial.min") }}</span
                 >
-                <span class="badge-blue" v-else>{{ t("trial.noTimer") }}</span>
+                <span class="badge-blue" v-else>⏱ {{ t("trial.noTimer") }}</span>
               </div>
+              <h3 class="test-item-title">{{ test.title }}</h3>
+              <p class="test-item-desc">{{ test.description || t("testManagement.noDescription") }}</p>
             </div>
-            <button v-if="test.isOwned" class="btn-start">
-              {{ t("dashboard.startBtn") }} &rarr;
-            </button>
-            <button
-              v-else-if="test.coin_price > 0"
-              class="btn-buy"
-              @click.stop="buyTest(test)"
-              :disabled="user.coins < test.coin_price"
-            >
-              {{ t("dashboard.buyTest", { price: test.coin_price }) }}
-            </button>
-            <button v-else class="btn-start">
-              {{ t("dashboard.startBtn") }} &rarr;
-            </button>
+            <div class="test-card-footer">
+              <button v-if="test.isOwned" class="btn-start-card">
+                {{ t("dashboard.startBtn") }} &rarr;
+              </button>
+              <button
+                v-else-if="test.coin_price > 0"
+                class="btn-buy-card"
+                @click.stop="buyTest(test)"
+                :disabled="user.coins < test.coin_price"
+              >
+                🟡 {{ t("dashboard.buyTest", { price: test.coin_price }) }}
+              </button>
+              <button v-else class="btn-start-card">
+                {{ t("dashboard.startBtn") }} &rarr;
+              </button>
+            </div>
           </div>
-          <div v-if="standaloneTests.length === 0" style="color: #666">
-            {{ t("dashboard.noTests") }}
+          <div v-if="filteredStandaloneTests.length === 0" class="empty-filter-msg">
+            <p>{{ nonTrialStandaloneTests.length === 0 ? t("dashboard.noTests") : t("dashboard.noTestsFound") }}</p>
+            <button
+              v-if="nonTrialStandaloneTests.length > 0"
+              type="button"
+              class="btn-reset-filter"
+              @click="resetTestFilters"
+            >
+              {{ t("dashboard.filterReset") }}
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- Standalone Test Runner -->
+      <!-- Standalone / Trial Test Runner -->
       <div v-if="activeTestId" class="fade-in" style="height: 100%">
         <button
           @click="
             activeTestId = null;
+            isActiveTestTrial = false;
             showTest = false;
           "
           class="btn-back"
@@ -187,7 +283,8 @@
         </button>
         <TestRunner
           :testId="activeTestId"
-          :isStandalone="true"
+          :isStandalone="!isActiveTestTrial"
+          :isTrial="isActiveTestTrial"
           @completed="onTestCompleted"
           @open-analytics="onOpenTestAnalytics"
           @cancel="onTestCancel"
@@ -720,27 +817,44 @@
         </div>
       </div>
 
-      <!-- Trial Test -->
-      <div v-if="currentView === 'trial-test'" class="fade-in">
+      <!-- Trial Tests (All tests marked as is_trial) -->
+      <div v-if="currentView === 'trial-test' && !activeTestId" class="fade-in">
         <h2 class="title-lg">{{ t("dashboard.trial") }}</h2>
-        <div class="card" style="padding: 40px; text-align: center">
-          <p style="font-size: 1.2rem; margin-bottom: 20px">
-            {{ t("trial.description") }}
-          </p>
+        <p class="trial-section-sub">{{ t("trial.description") }}</p>
+
+        <div v-if="trialTests.length > 0" class="course-grid test-cards-grid">
           <div
-            style="
-              display: flex;
-              justify-content: center;
-              gap: 30px;
-              margin-bottom: 30px;
-            "
+            v-for="test in trialTests"
+            :key="'trial-' + test.id"
+            class="card course-card test-item-card animate-scale"
+            @click="openTrialTest(test)"
           >
-            <div class="badge-blue">⏱ {{ t("trial.duration") }}</div>
-            <div class="badge-blue">📝 {{ t("trial.questions") }}</div>
+            <div class="card-content">
+              <div class="test-badges-row">
+                <span class="badge-trial-pill">✨ {{ t("testManagement.trialTag") }}</span>
+                <span v-if="test.category === 'nis'" class="badge-nis">🏛️ НИШ</span>
+                <span v-else-if="test.category === 'bil'" class="badge-bil">🏫 БИЛ</span>
+                <span class="badge-blue" v-if="test.time_limit"
+                  >⏱ {{ test.time_limit }} {{ t("trial.min") }}</span
+                >
+                <span class="badge-blue" v-else>⏱ {{ t("trial.noTimer") }}</span>
+                <span class="badge-gray-pill" v-if="test.questionsCount">
+                  📝 {{ test.questionsCount }}
+                </span>
+              </div>
+              <h3 class="test-item-title">{{ test.title }}</h3>
+              <p class="test-item-desc">{{ test.description || t("testManagement.noDescription") }}</p>
+            </div>
+            <div class="test-card-footer">
+              <button class="btn-start-card">
+                {{ t("trial.startBtn") }} &rarr;
+              </button>
+            </div>
           </div>
-          <button class="btn-primary" @click="activeTestId = 'trial'">
-            {{ t("trial.startBtn") }}
-          </button>
+        </div>
+
+        <div v-else class="card" style="padding: 40px; text-align: center; color: #64748b">
+          {{ t("trial.developing") }}
         </div>
       </div>
 
@@ -1095,10 +1209,45 @@ const currentView = ref("courses");
 const courses = ref([]);
 const myResults = ref([]);
 const standaloneTests = ref([]);
+const trialTests = ref([]);
+const testSearchQuery = ref("");
+const testCategoryFilter = ref("all"); // 'all' | 'nis' | 'bil' | 'standard'
+const testAccessFilter = ref("all"); // 'all' | 'owned' | 'locked'
+
+const nonTrialStandaloneTests = computed(() => {
+  return standaloneTests.value.filter((t) => !t.is_trial);
+});
+
+const filteredStandaloneTests = computed(() => {
+  const q = testSearchQuery.value.trim().toLowerCase();
+  return nonTrialStandaloneTests.value.filter((t) => {
+    if (testCategoryFilter.value !== "all") {
+      const cat = t.category || "standard";
+      if (cat !== testCategoryFilter.value) return false;
+    }
+    if (testAccessFilter.value === "owned") {
+      if (!(t.isOwned || !t.coin_price || t.coin_price <= 0)) return false;
+    } else if (testAccessFilter.value === "locked") {
+      if (t.isOwned || !t.coin_price || t.coin_price <= 0) return false;
+    }
+    if (q) {
+      const hay = `${t.title || ""} ${t.description || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+});
+
+const resetTestFilters = () => {
+  testSearchQuery.value = "";
+  testCategoryFilter.value = "all";
+  testAccessFilter.value = "all";
+};
 const user = ref(JSON.parse(localStorage.getItem("user") || "{}"));
 const activeCourse = ref(null);
 const currentLesson = ref(null);
 const activeTestId = ref(null);
+const isActiveTestTrial = ref(false);
 const selectedAnalyticsResultId = ref(null);
 const showTest = ref(false);
 const showSolution = ref(false);
@@ -1231,6 +1380,10 @@ const selectView = (view) => {
   isSidebarOpen.value = false;
   activeCourse.value = null;
   activeTestId.value = null;
+  isActiveTestTrial.value = false;
+  if (view === "trial-test") {
+    fetchTrialTests();
+  }
   if (view !== "test-results") {
     selectedAnalyticsResultId.value = null;
   }
@@ -1265,8 +1418,12 @@ const fetchResults = async () => {
 const fetchUser = async () => {
   try {
     const res = await api.get("/auth/me");
-    user.value = res.data;
-    localStorage.setItem("user", JSON.stringify(res.data));
+    const { refreshToken, ...userData } = res.data;
+    if (refreshToken && !localStorage.getItem("refreshToken")) {
+      localStorage.setItem("refreshToken", refreshToken);
+    }
+    user.value = userData;
+    localStorage.setItem("user", JSON.stringify(userData));
   } catch (err) {
     console.error("Failed to fetch user data", err);
   }
@@ -1275,6 +1432,33 @@ const fetchUser = async () => {
 const fetchStandaloneTests = async () => {
   const res = await api.get("/tests?is_standalone=true");
   standaloneTests.value = res.data;
+  // Sync fallback trial list if /tests/trials hasn't populated yet
+  if (trialTests.value.length === 0 && Array.isArray(res.data)) {
+    const fallbackTrials = res.data.filter((t) => t.is_trial);
+    if (fallbackTrials.length > 0) {
+      trialTests.value = fallbackTrials;
+    }
+  }
+};
+
+const fetchTrialTests = async () => {
+  try {
+    const res = await api.get("/tests/trials");
+    trialTests.value = Array.isArray(res.data) ? res.data : [];
+  } catch (err) {
+    // Fallback if backend /tests/trials is not yet deployed
+    const fallback = standaloneTests.value.filter((t) => t.is_trial);
+    if (fallback.length > 0) {
+      trialTests.value = fallback;
+    } else {
+      try {
+        const single = await api.get("/tests/trial");
+        trialTests.value = single.data ? [single.data] : [];
+      } catch (e) {
+        trialTests.value = [];
+      }
+    }
+  }
 };
 
 const getProgressStorageKey = (courseId) => {
@@ -1529,6 +1713,13 @@ const startTest = () => {
 
 const openStandaloneTest = (test) => {
   if (test.coin_price > 0 && !test.isOwned) return;
+  isActiveTestTrial.value = false;
+  activeTestId.value = test.id;
+  showTest.value = true;
+};
+
+const openTrialTest = (test) => {
+  isActiveTestTrial.value = true;
   activeTestId.value = test.id;
   showTest.value = true;
 };
@@ -1553,6 +1744,7 @@ const buyTest = async (test) => {
 const onTestCompleted = async () => {
   showTest.value = false;
   activeTestId.value = null;
+  isActiveTestTrial.value = false;
   await fetchResults();
   await fetchStandaloneTests();
   await fetchUser();
@@ -1585,6 +1777,7 @@ const onTestCompleted = async () => {
 const onTestCancel = () => {
   showTest.value = false;
   activeTestId.value = null;
+  isActiveTestTrial.value = false;
 };
 
 const onOpenTestAnalytics = async (resultId) => {
@@ -1599,6 +1792,7 @@ const onOpenTestAnalytics = async (resultId) => {
 
 const logout = () => {
   localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
   localStorage.removeItem("user");
   router.push("/");
 };
@@ -1694,9 +1888,11 @@ const getPercentageColor = (p) => {
 };
 
 onMounted(() => {
+  fetchUser();
   fetchCourses();
   fetchResults();
   fetchStandaloneTests();
+  fetchTrialTests();
   window.addEventListener("resize", checkMobile);
   document.addEventListener("fullscreenchange", handleFullscreenChange);
   document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
@@ -2005,24 +2201,229 @@ onBeforeUnmount(() => {
 }
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 25px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 22px;
+  align-items: stretch;
 }
 .course-card {
   background: white;
-  border-radius: 12px;
-  height: 200px;
+  border-radius: 16px;
+  height: auto;
+  min-height: 210px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 14px;
   cursor: pointer;
-  transition: transform 0.3s;
-  padding: 20px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+  padding: 22px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
+  margin-bottom: 0;
 }
 .course-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.09);
+  border-color: #fbcfe8;
+}
+.test-item-card {
+  border-top: 4px solid var(--primary-color);
+}
+.test-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.badge-trial-pill {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.badge-gray-pill {
+  background: #f1f5f9;
+  color: #475569;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.test-item-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.38;
+  margin: 0 0 8px;
+}
+.test-item-desc {
+  font-size: 0.9rem;
+  color: #64748b;
+  line-height: 1.5;
+  margin: 0;
+}
+.test-card-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: flex-end;
+}
+.btn-start-card {
+  width: 100%;
+  background: linear-gradient(135deg, #ff2e93, #ff007a);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 10px 16px;
+  border-radius: 10px;
+  text-align: center;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(255, 46, 147, 0.25);
+  transition: opacity 0.2s, transform 0.15s;
+}
+.btn-start-card:hover {
+  opacity: 0.93;
+  transform: translateY(-1px);
+}
+.btn-buy-card {
+  width: 100%;
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1.5px solid #fdba74;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-buy-card:hover:not(:disabled) {
+  background: #ffedd5;
+}
+.btn-buy-card:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+}
+.trial-section-sub {
+  color: #64748b;
+  margin: -12px 0 20px;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+/* Student Test Filter Bar */
+.student-filter-bar {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 16px;
+}
+.filter-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+.filter-search-input {
+  width: 100%;
+  padding: 10px 36px 10px 38px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-family: inherit;
+  background: #f8fafc;
+  color: #0f172a;
+  transition: border-color 0.2s, background 0.2s;
+}
+.filter-search-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  background: #ffffff;
+}
+.btn-clear-search {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.filter-pills-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.filter-group-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filter-chip {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  color: #475569;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.filter-chip:hover {
+  border-color: #fbcfe8;
+  color: var(--primary-color);
+}
+.filter-chip.active {
+  background: linear-gradient(135deg, #ff2e93, #ff007a);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(255, 46, 147, 0.25);
+}
+.filter-chip.chip-secondary.active {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
+}
+.empty-filter-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 16px;
+  color: #64748b;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px dashed #cbd5e1;
+}
+.btn-reset-filter {
+  margin-top: 10px;
+  background: #fdf2f8;
+  color: var(--primary-color);
+  border: 1px solid #fbcfe8;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
 }
 .btn-start {
   background: transparent;

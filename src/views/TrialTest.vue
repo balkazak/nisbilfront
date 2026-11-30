@@ -1,61 +1,101 @@
 <template>
   <div class="trial-test-page">
-    <MainHeader v-if="!isStarted" />
+    <MainHeader v-if="!selectedTrialId" />
 
-    <main class="container" :class="{ 'full-width': isStarted }">
-      <div v-if="!isStarted" class="trial-card animate-fade-in-up">
-        <h1 class="title">{{ t("trial.title") }}</h1>
-        <p class="description">{{ t("trial.description") }}</p>
+    <main class="container" :class="{ 'full-width': selectedTrialId }">
+      <div v-if="!selectedTrialId" class="trial-list-wrapper animate-fade-in-up">
+        <div class="trial-hero">
+          <h1 class="title">{{ t("trial.title") }}</h1>
+          <p class="description">{{ t("trial.description") }}</p>
+        </div>
 
-        <div class="test-info">
-          <div class="info-item">
-            <span class="icon">⏱</span>
-            <span>{{ t("trial.duration") }}</span>
-          </div>
-          <div class="info-item">
-            <span class="icon">📝</span>
-            <span>{{ t("trial.questions") }}</span>
-          </div>
-          <div class="info-item">
-            <span class="icon">📊</span>
-            <span>{{ t("trial.result") }}</span>
+        <div v-if="loading" class="trial-status-box">
+          <div class="spinner"></div>
+        </div>
+
+        <div v-else-if="trialTests.length > 0" class="trial-grid">
+          <div
+            v-for="test in trialTests"
+            :key="test.id"
+            class="trial-item-card"
+            @click="startTrial(test.id)"
+          >
+            <div class="trial-item-badges">
+              <span class="trial-pill">✨ {{ t("testManagement.trialTag") }}</span>
+              <span v-if="test.category === 'nis'" class="trial-cat-pill nis">🏛️ НИШ</span>
+              <span v-else-if="test.category === 'bil'" class="trial-cat-pill bil">🏫 БИЛ</span>
+            </div>
+            <h2 class="trial-item-title">{{ test.title }}</h2>
+            <p class="trial-item-desc">{{ test.description || t("testManagement.noDescription") }}</p>
+            <div class="trial-item-meta">
+              <span v-if="test.time_limit">⏱ {{ test.time_limit }} {{ t("trial.min") }}</span>
+              <span v-else>⏱ {{ t("trial.noTimer") }}</span>
+              <span v-if="test.questionsCount">📝 {{ test.questionsCount }}</span>
+            </div>
+            <button type="button" class="btn-start-trial">
+              {{ t("trial.startBtn") }} &rarr;
+            </button>
           </div>
         </div>
 
-        <div class="action-area">
-          <p class="cta">{{ t("trial.ready") }}</p>
-          <button @click="startTrial" class="btn-start-trial">
-            {{ t("trial.startBtn") }}
-          </button>
+        <div v-else class="trial-status-box">
+          <p>{{ t("trial.developing") }}</p>
         </div>
       </div>
 
       <div v-else class="test-runner-wrapper animate-fade-in">
-        <TestRunner testId="trial" @completed="onCompleted" />
+        <button type="button" class="btn-back-trials" @click="selectedTrialId = null">
+          &larr; {{ t("dashboard.backToTests") }}
+        </button>
+        <TestRunner
+          :testId="selectedTrialId"
+          :isTrial="true"
+          @completed="onCompleted"
+        />
       </div>
     </main>
   </div>
 </template>
 
 <script setup>
-import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { ref, onMounted } from "vue";
+import api from "../api";
 import MainHeader from "../components/MainHeader.vue";
 import TestRunner from "../components/TestRunner.vue";
 import { useLanguage } from "../composables/useLanguage";
 
 const { t } = useLanguage();
-const router = useRouter();
-const isStarted = ref(false);
+const trialTests = ref([]);
+const loading = ref(false);
+const selectedTrialId = ref(null);
 
-const startTrial = () => {
-  isStarted.value = true;
+const fetchTrialTests = async () => {
+  loading.value = true;
+  try {
+    const res = await api.get("/tests/trials");
+    trialTests.value = Array.isArray(res.data) ? res.data : [];
+  } catch (err) {
+    // Fallback if backend /tests/trials is not yet deployed
+    try {
+      const single = await api.get("/tests/trial");
+      trialTests.value = single.data ? [single.data] : [];
+    } catch (e) {
+      trialTests.value = [];
+    }
+  } finally {
+    loading.value = false;
+  }
+};
+
+const startTrial = (id) => {
+  selectedTrialId.value = id;
 };
 
 const onCompleted = () => {
-  isStarted.value = false;
-  router.push("/");
+  selectedTrialId.value = null;
 };
+
+onMounted(fetchTrialTests);
 </script>
 
 <style scoped>
@@ -67,9 +107,9 @@ const onCompleted = () => {
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 80px 20px;
+  padding: 50px 20px;
   display: flex;
   justify-content: center;
 }
@@ -79,26 +119,41 @@ const onCompleted = () => {
   padding: 20px;
 }
 
-.test-runner-wrapper {
+.trial-list-wrapper {
   width: 100%;
 }
 
-.trial-card {
-  background: rgba(18, 24, 43, 0.85);
-  border: 1.5px solid rgba(255, 46, 147, 0.35);
-  padding: 60px 40px;
-  border-radius: 32px;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 35px rgba(255, 46, 147, 0.2);
-  max-width: 800px;
-  width: 100%;
+.trial-hero {
   text-align: center;
-  backdrop-filter: blur(20px);
+  max-width: 760px;
+  margin: 0 auto 36px;
+}
+
+.test-runner-wrapper {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.btn-back-trials {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+.btn-back-trials:hover {
+  background: rgba(255, 46, 147, 0.2);
+  border-color: rgba(255, 46, 147, 0.5);
 }
 
 .title {
   font-family: 'Onest', sans-serif;
-  font-size: 3rem;
-  margin-bottom: 20px;
+  font-size: 2.8rem;
+  margin-bottom: 16px;
   background: linear-gradient(135deg, #ffffff 20%, #ff2e93 60%, #ff007a 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -108,66 +163,126 @@ const onCompleted = () => {
 }
 
 .description {
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   color: #cbd5e1;
   line-height: 1.6;
-  margin-bottom: 40px;
+  margin: 0;
 }
 
-.test-info {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  margin-bottom: 50px;
-  flex-wrap: wrap;
+.trial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 22px;
 }
 
-.info-item {
+.trial-item-card {
+  background: rgba(18, 24, 43, 0.9);
+  border: 1.5px solid rgba(255, 46, 147, 0.3);
+  border-radius: 22px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  color: #e2e8f0;
-  background: rgba(255, 255, 255, 0.04);
-  padding: 18px 24px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 46, 147, 0.2);
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.trial-item-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 46, 147, 0.7);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 46, 147, 0.2);
 }
 
-.icon {
-  font-size: 2.2rem;
-  filter: drop-shadow(0 0 10px rgba(255, 46, 147, 0.5));
+.trial-item-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trial-pill {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.trial-cat-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.trial-cat-pill.nis {
+  background: rgba(139, 92, 246, 0.2);
+  color: #ddd6fe;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+}
+.trial-cat-pill.bil {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.4);
 }
 
-.action-area {
-  padding-top: 30px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.cta {
+.trial-item-title {
+  margin: 0;
   font-size: 1.2rem;
-  font-weight: 700;
-  margin-bottom: 24px;
+  font-weight: 800;
   color: #ffffff;
+  line-height: 1.35;
+}
+.trial-item-desc {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+  flex: 1;
+}
+.trial-item-meta {
+  display: flex;
+  gap: 14px;
+  font-size: 0.86rem;
+  color: #94a3b8;
+  font-weight: 600;
 }
 
 .btn-start-trial {
-  padding: 18px 54px;
-  font-size: 1.15rem;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 20px;
+  font-size: 0.98rem;
   font-weight: 800;
   background: linear-gradient(135deg, #ff2e93 0%, #ff007a 50%, #9333ea 100%);
   color: white;
   border: none;
-  border-radius: 50px;
+  border-radius: 14px;
   cursor: pointer;
-  box-shadow: 0 0 25px rgba(255, 46, 147, 0.6);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 6px 20px rgba(255, 46, 147, 0.35);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.btn-start-trial:hover {
+  opacity: 0.94;
+  transform: translateY(-1px);
 }
 
-.btn-start-trial:hover {
-  transform: translateY(-3px) scale(1.02);
-  box-shadow: 0 0 35px rgba(255, 46, 147, 0.8);
+.trial-status-box {
+  text-align: center;
+  padding: 50px 20px;
+  color: #94a3b8;
+  display: flex;
+  justify-content: center;
+}
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 4px solid rgba(255, 255, 255, 0.12);
+  border-top-color: #ff2e93;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes fadeInUp {
@@ -180,15 +295,12 @@ const onCompleted = () => {
     transform: translateY(0);
   }
 }
-
 .animate-fade-in-up {
   animation: fadeInUp 0.6s ease forwards;
 }
-
 .animate-fade-in {
-  animation: fadeIn 0.5s ease forwards;
+  animation: fadeIn 0.4s ease forwards;
 }
-
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -205,19 +317,16 @@ const onCompleted = () => {
   .container.full-width {
     padding: 8px 6px;
   }
-  .trial-card {
-    padding: 24px 14px;
-    border-radius: 18px;
-  }
   .title {
     font-size: 2rem;
   }
-  .test-info {
-    gap: 12px;
+  .trial-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
-  .info-item {
-    font-size: 0.9rem;
-    padding: 12px 14px;
+  .trial-item-card {
+    padding: 16px 14px;
+    border-radius: 16px;
   }
 }
 </style>

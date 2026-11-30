@@ -354,7 +354,11 @@ import api from "../api";
 import { useToast } from "../composables/useToast";
 import { useLanguage } from "../composables/useLanguage";
 
-const props = defineProps(["testId", "isStandalone"]);
+const props = defineProps({
+  testId: { type: [Number, String], required: true },
+  isStandalone: { type: Boolean, default: false },
+  isTrial: { type: Boolean, default: false },
+});
 const emit = defineEmits(["completed", "cancel", "open-analytics"]);
 
 const toast = useToast();
@@ -429,8 +433,10 @@ const submitTest = async () => {
 
   const user = localStorage.getItem("user");
 
+  const isTrialMode = props.isTrial || props.testId === "trial";
+
   try {
-    if (user && props.testId !== "trial") {
+    if (user && !isTrialMode) {
       const res = await api.post("/results", {
         testId: test.value.id,
         details: answers.value,
@@ -447,6 +453,7 @@ const submitTest = async () => {
     } else {
       // Trial test evaluation
       const res = await api.post("/results/trial", {
+        testId: test.value.id,
         details: answers.value,
       });
       resultData.value = res.data;
@@ -473,6 +480,12 @@ onMounted(async () => {
     let res;
     if (props.testId === "trial") {
       res = await api.get("/tests/trial");
+    } else if (props.isTrial) {
+      try {
+        res = await api.get(`/tests/trial/${props.testId}`);
+      } catch (trialErr) {
+        res = await api.get("/tests/trial");
+      }
     } else {
       res = await api.get(`/tests/${props.testId}`);
     }

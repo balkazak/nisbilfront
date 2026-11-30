@@ -196,7 +196,13 @@
     "currentPosition": "Вы остановились на",
     "prevLesson": "Предыдущий урок",
     "nextLesson": "Следующий урок",
-    "markDone": "Отметить пройденным"
+    "markDone": "Отметить пройденным",
+    "searchTestsPlaceholder": "Поиск теста по названию...",
+    "filterAll": "Все",
+    "filterOwned": "Доступные",
+    "filterLocked": "Платные",
+    "filterReset": "Сбросить",
+    "noTestsFound": "По выбранным фильтрам тесты не найдены."
   },
   "admin": {
     "courses": "Курсы",

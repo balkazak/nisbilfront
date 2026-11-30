@@ -70,6 +70,9 @@ const handleLogin = async () => {
     });
 
     localStorage.setItem("token", response.data.accessToken);
+    if (response.data.refreshToken) {
+      localStorage.setItem("refreshToken", response.data.refreshToken);
+    }
     localStorage.setItem("user", JSON.stringify(response.data));
 
     const role = response.data.role;

@@ -9,34 +9,75 @@
       </button>
     </div>
 
-    <!-- Test List -->
+    <!-- Test List (Drag & Drop Reorderable for Admin) -->
     <div class="course-grid">
-      <div v-for="test in tests" :key="test.id" class="card course-card">
-        <div class="flex justify-between items-start">
-          <h3>{{ test.title }}</h3>
+      <div
+        v-for="(test, tIdx) in tests"
+        :key="test.id"
+        class="card course-card"
+        :class="{
+          'draggable-card': isAdmin,
+          'is-dragging': draggedTestId === test.id,
+          'drag-over': dragOverTestId === test.id && draggedTestId !== test.id
+        }"
+        :draggable="isAdmin"
+        @dragstart="onDragStart($event, test)"
+        @dragover.prevent="onDragOver(test)"
+        @dragenter.prevent="onDragOver(test)"
+        @dragleave="onDragLeave(test)"
+        @drop.prevent="onDrop(test)"
+        @dragend="onDragEnd"
+      >
+        <div class="card-top-meta">
+          <div class="order-controls" v-if="isAdmin">
+            <span class="drag-handle" title="Перетащите карточку для смены порядка">⠿</span>
+            <span class="order-badge">#{{ tIdx + 1 }}</span>
+            <button
+              type="button"
+              @click.stop="moveTestOrder(tIdx, -1)"
+              :disabled="tIdx === 0 || reordering"
+              class="btn-order-step"
+              title="Переместить раньше"
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              @click.stop="moveTestOrder(tIdx, 1)"
+              :disabled="tIdx === tests.length - 1 || reordering"
+              class="btn-order-step"
+              title="Переместить позже"
+            >
+              →
+            </button>
+          </div>
           <div class="flex items-center gap-2">
             <span v-if="test.is_trial" class="category-tag-mini trial-badge">{{
               t("testManagement.trialTag")
             }}</span>
             <span v-if="test.category === 'bil'" class="category-tag bil"
-              >BIL</span
+              >БИЛ</span
             >
             <span v-else-if="test.category === 'nis'" class="category-tag nis"
               >НИШ</span
             >
           </div>
         </div>
-        <p v-if="test.description">{{ test.description }}</p>
+        <h3 class="test-card-title">{{ test.title }}</h3>
+        <p v-if="test.description" class="test-card-desc">{{ test.description }}</p>
         <p class="text-muted" v-else>{{ t("testManagement.noDescription") }}</p>
-        <div>
+        <div class="test-card-badges">
           <span class="badge-blue" v-if="test.time_limit"
             >⏱ {{ test.time_limit }} {{ t("testManagement.minutes") }}</span
           >
           <span class="badge-gray" v-else>{{
             t("testManagement.noTimer")
           }}</span>
+          <span v-if="test.coin_price > 0" class="badge-coins">
+            🟡 {{ test.coin_price }}
+          </span>
         </div>
-        <div class="flex gap-2 mt-auto">
+        <div class="flex gap-2 mt-auto pt-3">
           <button @click="editTest(test)" class="btn-outline grow">
             {{ t("testManagement.editBtn") }}
           </button>
@@ -516,6 +557,7 @@ const toast = useToast();
 const { t, currentLang, format } = useLanguage();
 
 const allTests = ref([]);
+const reordering = ref(false);
 const questionCategories = ref([]);
 
 const getLocalizedName = (item) => {
@@ -595,6 +637,90 @@ const isAdmin = computed(() => currentUser.value.role === "admin");
 const fetchTests = async () => {
   const res = await api.get("/tests?is_standalone=true");
   allTests.value = res.data;
+};
+
+const draggedTestId = ref(null);
+const dragOverTestId = ref(null);
+
+const persistTestOrder = async () => {
+  reordering.value = true;
+  try {
+    await api.put("/tests/reorder", {
+      orderedIds: allTests.value.map((t) => t.id),
+    });
+    toast.success("Порядок тестов обновлён");
+  } catch (err) {
+    toast.error("Error: " + (err.response?.data?.message || err.message));
+    await fetchTests();
+  } finally {
+    reordering.value = false;
+  }
+};
+
+const onDragStart = (event, test) => {
+  if (!isAdmin.value) return;
+  draggedTestId.value = test.id;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(test.id));
+  }
+};
+
+const onDragOver = (test) => {
+  if (!isAdmin.value || draggedTestId.value === null) return;
+  if (draggedTestId.value !== test.id) {
+    dragOverTestId.value = test.id;
+  }
+};
+
+const onDragLeave = (test) => {
+  if (dragOverTestId.value === test.id) {
+    dragOverTestId.value = null;
+  }
+};
+
+const onDrop = async (targetTest) => {
+  if (!isAdmin.value || draggedTestId.value === null) return;
+  const sourceId = draggedTestId.value;
+  draggedTestId.value = null;
+  dragOverTestId.value = null;
+
+  if (sourceId === targetTest.id) return;
+
+  const fromIdx = allTests.value.findIndex((t) => t.id === sourceId);
+  const toIdx = allTests.value.findIndex((t) => t.id === targetTest.id);
+  if (fromIdx === -1 || toIdx === -1) return;
+
+  const updated = [...allTests.value];
+  const [moved] = updated.splice(fromIdx, 1);
+  updated.splice(toIdx, 0, moved);
+  allTests.value = updated;
+
+  await persistTestOrder();
+};
+
+const onDragEnd = () => {
+  draggedTestId.value = null;
+  dragOverTestId.value = null;
+};
+
+const moveTestOrder = async (currentIndex, direction) => {
+  const visibleList = [...tests.value];
+  const targetIndex = currentIndex + direction;
+  if (targetIndex < 0 || targetIndex >= visibleList.length) return;
+
+  const itemA = visibleList[currentIndex];
+  const itemB = visibleList[targetIndex];
+
+  const idxA = allTests.value.findIndex((t) => t.id === itemA.id);
+  const idxB = allTests.value.findIndex((t) => t.id === itemB.id);
+  if (idxA === -1 || idxB === -1) return;
+
+  const updated = [...allTests.value];
+  [updated[idxA], updated[idxB]] = [updated[idxB], updated[idxA]];
+  allTests.value = updated;
+
+  await persistTestOrder();
 };
 
 const createEmptyQuestion = () => {
@@ -1692,5 +1818,109 @@ onMounted(() => {
   .topic-selector-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.card-top-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.order-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.order-badge {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.btn-order-step {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-order-step:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background: #fff5f9;
+}
+.btn-order-step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.test-card-title {
+  font-size: 1.05rem;
+  line-height: 1.35;
+  margin-bottom: 8px;
+  color: #0f172a;
+}
+.test-card-desc {
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+.test-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.badge-coins {
+  background: #fef9c3;
+  color: #854d0e;
+  border: 1px solid #fde047;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Drag & Drop Reorder Styles */
+.draggable-card {
+  cursor: grab;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+.draggable-card:active {
+  cursor: grabbing;
+}
+.draggable-card.is-dragging {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+.draggable-card.drag-over {
+  border: 2px dashed var(--primary-color);
+  background: #fff5f9;
+  box-shadow: 0 8px 24px rgba(230, 45, 149, 0.22);
+  transform: scale(1.02);
+}
+.drag-handle {
+  font-size: 1.15rem;
+  line-height: 1;
+  color: #94a3b8;
+  cursor: grab;
+  user-select: none;
+  padding: 0 2px;
+}
+.draggable-card:hover .drag-handle {
+  color: var(--primary-color);
 }
 </style>
