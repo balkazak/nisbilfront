@@ -62,7 +62,8 @@
         <span class="coin-icon">🟡</span>
         <span class="coin-text">{{ user.coins || 0 }}</span>
       </div>
-      <div style="margin-top: auto; padding: 20px">
+      <div style="margin-top: auto; padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 12px">
+        <LanguageSwitcher />
         <button @click="logout" class="btn-logout">
           {{ t("dashboard.logout") }}
         </button>
@@ -77,6 +78,7 @@
           <span></span>
         </button>
         <div class="mobile-logo">nis-bil.online</div>
+        <LanguageSwitcher />
       </header>
       <!-- Course List -->
       <div
@@ -272,11 +274,7 @@
       <!-- Standalone / Trial Test Runner -->
       <div v-if="activeTestId" class="fade-in" style="height: 100%">
         <button
-          @click="
-            activeTestId = null;
-            isActiveTestTrial = false;
-            showTest = false;
-          "
+          @click="closeActiveTest"
           class="btn-back"
         >
           &larr; {{ t("dashboard.backToTests") }}
@@ -287,6 +285,7 @@
           :isTrial="isActiveTestTrial"
           @completed="onTestCompleted"
           @open-analytics="onOpenTestAnalytics"
+          @coins-updated="onCoinsUpdated"
           @cancel="onTestCancel"
         />
       </div>
@@ -296,7 +295,8 @@
         <TestResultsAnalytics
           :initialResultId="selectedAnalyticsResultId"
           @go-to-tests="selectView('tests')"
-          @clear-initial="selectedAnalyticsResultId = null"
+          @select-result="onSelectAnalyticsResult"
+          @clear-initial="onClearAnalyticsResult"
         />
       </div>
 
@@ -412,10 +412,12 @@
                 </h4>
                 <div class="video-container">
                   <iframe
+                    :id="'yt-lesson-video-' + currentLesson.id + '-' + index"
                     width="100%"
                     height="100%"
                     :src="getEmbedUrl(url)"
                     frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowfullscreen
                   ></iframe>
                   <!-- Nis-Bil Brand Overlay Cover -->
@@ -480,6 +482,30 @@
                       <span class="material-ext">PDF</span>
                     </div>
                   </a>
+                </div>
+              </div>
+
+              <!-- Video Watch Requirement Banner (>= 80%) -->
+              <div
+                v-if="currentLesson.video_urls && currentLesson.video_urls.length > 0"
+                class="video-watch-banner"
+                :class="{ 'is-watched': isCurrentLessonVideoWatched }"
+              >
+                <div class="watch-banner-text">
+                  <span>{{ isCurrentLessonVideoWatched ? "✅" : "🎬" }}</span>
+                  <span>
+                    {{
+                      isCurrentLessonVideoWatched
+                        ? format(t("dashboard.videoWatchedDone"), { pct: currentLessonWatchPct })
+                        : format(t("dashboard.videoWatchRequired"), { pct: currentLessonWatchPct })
+                    }}
+                  </span>
+                </div>
+                <div class="watch-progress-bar">
+                  <div
+                    class="watch-progress-fill"
+                    :style="{ width: Math.min(100, currentLessonWatchPct) + '%' }"
+                  ></div>
                 </div>
               </div>
 
@@ -628,7 +654,9 @@
               <TestRunner
                 :testId="currentLesson.Test.id"
                 :isStandalone="false"
+                :videoWatched="isCurrentLessonVideoWatched"
                 @completed="onTestCompleted"
+                @coins-updated="onCoinsUpdated"
                 @cancel="showTest = false"
               />
             </div>
@@ -646,13 +674,13 @@
                 <th>{{ t("dashboard.test") || "Тест" }}</th>
                 <th>{{ t("dashboard.results") }}</th>
                 <th>{{ t("dashboard.date") }}</th>
-                <th style="text-align: right">Разбор ошибок</th>
+                <th style="text-align: right">{{ t("dashboard.errorReviewCol") }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="res in myResults" :key="res.id">
                 <td class="font-bold">
-                  {{ res.Test ? res.Test.title : "Тест" }}
+                  {{ res.Test ? res.Test.title : t("dashboard.test") }}
                   <span v-if="res.Test?.category === 'nis'" class="badge-nis ml-2" style="font-size: 0.72rem; padding: 2px 7px;">НИШ</span>
                   <span v-else-if="res.Test?.category === 'bil'" class="badge-bil ml-2" style="font-size: 0.72rem; padding: 2px 7px;">БИЛ</span>
                 </td>
@@ -668,7 +696,7 @@
                     class="btn-sm btn-secondary"
                     style="padding: 6px 14px; font-size: 0.85rem; border-radius: 8px;"
                   >
-                    📝 Смотреть ошибки
+                    📝 {{ t("dashboard.viewErrorsBtn") }}
                   </button>
                 </td>
               </tr>
@@ -682,9 +710,9 @@
         <div class="card modal-wide animate-zoom-in" style="max-height: 90vh; overflow-y: auto; padding: 25px; max-width: 800px; width: 95%;">
           <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 15px; margin-bottom: 20px;">
             <div>
-              <h3 style="margin: 0; font-size: 1.3rem;">📝 Разбор теста: {{ selectedReviewResult?.Test?.title }}</h3>
+              <h3 style="margin: 0; font-size: 1.3rem;">📝 {{ t("dashboard.reviewModalTitle") }}: {{ selectedReviewResult?.Test?.title }}</h3>
               <p class="text-muted text-sm mt-1" v-if="selectedReviewResult">
-                Результат: <strong>{{ selectedReviewResult.score }} / {{ selectedReviewResult.max_score }}</strong>
+                {{ t("dashboard.results") }}: <strong>{{ selectedReviewResult.score }} / {{ selectedReviewResult.max_score }}</strong>
               </p>
             </div>
             <button @click="showReviewModal = false" class="btn-close" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
@@ -702,7 +730,7 @@
                 :class="{ active: historyReviewFilter === 'all' }"
                 @click="historyReviewFilter = 'all'"
               >
-                Все вопросы ({{ selectedReviewResult.questionsReview.length }})
+                {{ t("testRunner.allQuestions") }} ({{ selectedReviewResult.questionsReview.length }})
               </button>
               <button
                 type="button"
@@ -710,7 +738,7 @@
                 :class="{ active: historyReviewFilter === 'errors' }"
                 @click="historyReviewFilter = 'errors'"
               >
-                ❌ Ошибки ({{ selectedReviewResult.questionsReview.filter(q => !q.isCorrect).length }})
+                ❌ {{ t("testRunner.onlyErrors") }} ({{ selectedReviewResult.questionsReview.filter(q => !q.isCorrect).length }})
               </button>
               <button
                 type="button"
@@ -718,7 +746,7 @@
                 :class="{ active: historyReviewFilter === 'correct' }"
                 @click="historyReviewFilter = 'correct'"
               >
-                ✅ Верные ({{ selectedReviewResult.questionsReview.filter(q => q.isCorrect).length }})
+                ✅ {{ t("testRunner.onlyCorrect") }} ({{ selectedReviewResult.questionsReview.filter(q => q.isCorrect).length }})
               </button>
             </div>
 
@@ -736,9 +764,9 @@
               >
                 <div class="review-card-header">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="review-q-num">Вопрос #{{ q.order || qIndex + 1 }}</span>
+                    <span class="review-q-num">{{ t("testRunner.question") }} #{{ q.order || qIndex + 1 }}</span>
                     <span
-                      v-if="selectedReviewResult?.Test?.category === 'nis' || selectedReviewResult?.category === 'nis' || q.question_type"
+                      v-if="selectedReviewResult?.Test?.category === 'nis' || selectedReviewResult?.category === 'nis'"
                       class="nis-badge"
                       :class="q.question_type === 'sandyk_sippattama' ? 'badge-sandyk' : 'badge-standard'"
                     >
@@ -747,13 +775,13 @@
                   </div>
                   <div class="review-status-badge">
                     <span v-if="q.isCorrect" class="badge-status badge-success">
-                      ✅ Верно (+{{ getReviewQuestionScore(q) }})
+                      ✅ {{ t("testRunner.correctStatus") }} (+{{ getReviewQuestionScore(q) }})
                     </span>
                     <span v-else-if="q.userAnswer !== null" class="badge-status badge-danger">
-                      ❌ Ошибка
+                      ❌ {{ t("testRunner.errorStatus") }}
                     </span>
                     <span v-else class="badge-status badge-warning">
-                      ⚠️ Пропущено
+                      ⚠️ {{ t("testRunner.notAnsweredStatus") }}
                     </span>
                   </div>
                 </div>
@@ -790,19 +818,19 @@
                         v-if="optIdx === q.correct_option_index && optIdx === q.userAnswer"
                         class="tag-pill tag-correct"
                       >
-                        ✓ Ваш ответ (верно)
+                        ✓ {{ t("testRunner.yourCorrectAnswerBadge") }}
                       </span>
                       <span
                         v-else-if="optIdx === q.correct_option_index"
                         class="tag-pill tag-correct"
                       >
-                        ✓ Правильный ответ
+                        ✓ {{ t("testRunner.correctAnswerBadge") }}
                       </span>
                       <span
                         v-else-if="optIdx === q.userAnswer && !q.isCorrect"
                         class="tag-pill tag-wrong"
                       >
-                        ✕ Ваш ответ (неверно)
+                        ✕ {{ t("testRunner.yourWrongAnswerBadge") }}
                       </span>
                     </div>
                   </div>
@@ -812,7 +840,7 @@
           </div>
 
           <div style="text-align: right; margin-top: 25px;">
-            <button @click="showReviewModal = false" class="btn-primary" style="padding: 10px 24px;">Закрыть</button>
+            <button @click="showReviewModal = false" class="btn-primary" style="padding: 10px 24px;">{{ t("dashboard.closeBtn") }}</button>
           </div>
         </div>
       </div>
@@ -924,18 +952,28 @@
                   <input
                     type="number"
                     v-model.number="nzmValues[field.id]"
+                    min="0"
+                    :max="field.max"
+                    :class="{ 'calc-input-error': nzmValidation.errors[field.id] }"
                     style="
                       width: 100%;
                       padding: 10px;
                       border-radius: 8px;
                       border: 1px solid #ddd;
                     "
-                    :placeholder="'max: ' + field.max"
+                    :placeholder="'0 – ' + field.max"
                   />
+                  <span v-if="nzmValidation.errors[field.id]" class="calc-field-error">
+                    {{ format(t("calculator.rangeError"), { max: field.max }) }}
+                  </span>
                 </div>
+                <p v-if="!nzmValidation.isValid" class="calc-hint-inline">
+                  {{ t("calculator.fillAllNzm") }}
+                </p>
                 <button
                   @click="calculateNzm"
                   class="btn-primary"
+                  :disabled="!nzmValidation.isValid"
                   style="margin-top: 10px"
                 >
                   {{ t("calculator.check") }}
@@ -949,24 +987,31 @@
                     font-weight: 600;
                     margin-bottom: 5px;
                   "
-                  >{{ t("calculator.bilScore") }}</label
+                  >{{ t("calculator.bilScore") }} (0–{{ BIL_MAX_SCORE }})</label
                 >
                 <input
                   type="number"
                   v-model.number="bilScoreValue"
+                  min="0"
+                  :max="BIL_MAX_SCORE"
+                  :class="{ 'calc-input-error': bilValidation.error }"
                   style="
                     width: 100%;
                     padding: 10px;
                     border-radius: 8px;
                     border: 1px solid #ddd;
-                    margin-bottom: 15px;
+                    margin-bottom: 6px;
                   "
-                  :placeholder="t('calculator.enterScore')"
+                  :placeholder="t('calculator.enterBilScore')"
                 />
+                <span v-if="bilValidation.error" class="calc-field-error" style="display: block; margin-bottom: 10px">
+                  {{ format(t("calculator.rangeError"), { max: BIL_MAX_SCORE }) }}
+                </span>
                 <button
                   @click="calculateBil"
                   class="btn-primary"
-                  style="width: 100%"
+                  :disabled="!bilValidation.isValid"
+                  style="width: 100%; margin-top: 8px"
                 >
                   {{ t("calculator.check") }}
                 </button>
@@ -1128,82 +1173,31 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
-import { useRouter } from "vue-router";
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { useRouter, useRoute } from "vue-router";
 import api from "../api";
 import TestRunner from "../components/TestRunner.vue";
 import TestResultsAnalytics from "../components/TestResultsAnalytics.vue";
+import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import { useToast } from "../composables/useToast";
 import { useLanguage } from "../composables/useLanguage";
 import { usePhoneMask } from "../composables/usePhoneMask";
+import {
+  BIL_MAX_SCORE,
+  nzmFields,
+  nzmSchools,
+  bilSchools,
+  getNzmPercentage,
+  getBilPercentage,
+  validateNzmValues,
+  validateBilScore,
+} from "../utils/calculatorData";
 
 const router = useRouter();
+const route = useRoute();
 const toast = useToast();
 const { t, tm, format } = useLanguage();
 const { handlePhoneInput: formatPhoneInput, isValidPhoneNumber } = usePhoneMask();
-
-const nzmSchools = [
-  { name: "Almaty FM", totalMin: 1261 },
-  { name: "Almaty XB", totalMin: 1207 },
-  { name: "Aqtau XB", totalMin: 1094 },
-  { name: "Aqtobe FM", totalMin: 1113 },
-  { name: "Astana IB", totalMin: 1270 },
-  { name: "Astana FM", totalMin: 1255 },
-  { name: "Atyrau FM", totalMin: 1084 },
-  { name: "Karagandy XB", totalMin: 1013 },
-  { name: "Kokwetau FM", totalMin: 1027 },
-  { name: "Kostanay FM", totalMin: 936 },
-  { name: "Kyzylorda FM", totalMin: 1016 },
-  { name: "Oral FM", totalMin: 1040 },
-  { name: "Oskemen FM", totalMin: 970 },
-  { name: "Pavlodar FM", totalMin: 1022 },
-  { name: "Petropavl FM", totalMin: 894 },
-  { name: "Semei FM", totalMin: 903 },
-  { name: "Shymkent FM", totalMin: 1126 },
-  { name: "Shymkent XB", totalMin: 1091 },
-  { name: "Taldyqorgan", totalMin: 1065 },
-  { name: "Taraz", totalMin: 1048 },
-  { name: "Turkistan", totalMin: 1080 },
-];
-
-const bilSchools = [
-  { name: "Астана ұлдар БИЛ", totalMin: 206 },
-  { name: "Алматы ерлер БИЛ", totalMin: 196 },
-  { name: "Астана қыздар БИЛ", totalMin: 171 },
-  { name: "Шымкент ерлер БИЛ", totalMin: 170 },
-  { name: "Ақтөбе ерлер БИЛ", totalMin: 169 },
-  { name: "Құлсары ерлер БИЛ", totalMin: 167 },
-  { name: "Түркістан ерлер БИЛ", totalMin: 161 },
-  { name: "Атырау ерлер БИЛ", totalMin: 161 },
-  { name: "Есік ерлер БИЛ", totalMin: 158 },
-  { name: "Тараз қыздар БИЛ", totalMin: 154 },
-  { name: "Шымкент қыздар БИЛ", totalMin: 154 },
-  { name: "Талдықорған ерлер БИЛ", totalMin: 148 },
-  { name: "Тараз ерлер БИЛ", totalMin: 146 },
-  { name: "Көкшетау ерлер БИЛ", totalMin: 145 },
-  { name: "Ақтау ерлер БИЛ", totalMin: 143 },
-  { name: "Қызылорда ерлер БИЛ", totalMin: 143 },
-  { name: "Атырау қыздар БИЛ", totalMin: 142 },
-  { name: "Қарағанды ерлер БИЛ", totalMin: 139 },
-  { name: "Түркістан қыздар БИЛ", totalMin: 135 },
-  { name: "Орал ерлер БИЛ", totalMin: 133 },
-  { name: "Өскемен ерлер БИЛ", totalMin: 130 },
-  { name: "Қостанай ерлер БИЛ (RUS)", totalMin: 129 },
-  { name: "Қарағанды қыздар БИЛ", totalMin: 125 },
-  { name: "Павлодар ерлер БИЛ", totalMin: 125 },
-  { name: "Қызылорда қыздар БИЛ", totalMin: 123 },
-  { name: "Павлодар қыздар БИЛ", totalMin: 110 },
-  { name: "Жаңаөзен ерлер БИЛ", totalMin: 110 },
-  { name: "Көкшетау қыздар БИЛ", totalMin: 105 },
-  { name: "Семей ерлер БИЛ", totalMin: 100 },
-  { name: "Қызылорда БИЛ физмат", totalMin: 96 },
-  { name: "Қостанай ерлер БИЛ (KAZ)", totalMin: 96 },
-  { name: "Жезқазған ерлер БИЛ", totalMin: 91 },
-  { name: "Петропавл БИЛ", totalMin: 91 },
-  { name: "Екібастұз БИЛ", totalMin: 91 },
-  { name: "Щучинск IT БИЛ", totalMin: 90 },
-  { name: "Арыс ерлер БИЛ", totalMin: 73 },
-];
 
 const currentView = ref("courses");
 const courses = ref([]);
@@ -1313,15 +1307,6 @@ const filteredHistoryQuestions = computed(() => {
   return list;
 });
 
-const nzmFields = [
-  { id: "mathematics", max: 400 },
-  { id: "numericalCharacteristics", max: 300 },
-  { id: "naturalScience", max: 200 },
-  { id: "kazakh", max: 200 },
-  { id: "russian", max: 200 },
-  { id: "english", max: 200 },
-];
-
 const localPricingPlans = computed(() => [
   {
     id: "bil_online",
@@ -1375,17 +1360,26 @@ const checkMobile = () => {
   isMobile.value = window.innerWidth <= 992;
 };
 
-const selectView = (view) => {
+const selectView = (view, skipPush = false) => {
   currentView.value = view;
   isSidebarOpen.value = false;
   activeCourse.value = null;
+  currentLesson.value = null;
   activeTestId.value = null;
   isActiveTestTrial.value = false;
+  showTest.value = false;
+  cleanupVideoTrackers();
   if (view === "trial-test") {
     fetchTrialTests();
   }
   if (view !== "test-results") {
     selectedAnalyticsResultId.value = null;
+  }
+  if (!skipPush) {
+    const targetPath = `/student-dashboard/${view}`;
+    if (route.path !== targetPath) {
+      router.push(targetPath);
+    }
   }
 };
 
@@ -1491,8 +1485,148 @@ const saveStoredProgress = (courseId, lastLessonId, completedLessonIds) => {
   }
 };
 
+// Video watch tracking (>= 80% watched required for coins & lesson completion)
+const VIDEO_WATCH_THRESHOLD = 80;
+const lessonWatchPercentMap = reactive({});
+let ytPlayers = [];
+let ytPollInterval = null;
+const lessonWatchedSeconds = {};
+
+const getWatchStorageKey = (lessonId) => {
+  const userId = user.value?.id || "guest";
+  return `nisbil_video_watch_${userId}_${lessonId}`;
+};
+
+const getStoredWatchPct = (lessonId) => {
+  if (!lessonId) return 0;
+  if (lessonWatchPercentMap[lessonId] !== undefined) {
+    return lessonWatchPercentMap[lessonId];
+  }
+  try {
+    const val = parseInt(localStorage.getItem(getWatchStorageKey(lessonId)) || "0", 10);
+    const pct = Number.isFinite(val) ? val : 0;
+    lessonWatchPercentMap[lessonId] = pct;
+    return pct;
+  } catch {
+    return 0;
+  }
+};
+
+const saveWatchPct = (lessonId, pct) => {
+  const clamped = Math.max(getStoredWatchPct(lessonId), Math.min(100, Math.round(pct)));
+  lessonWatchPercentMap[lessonId] = clamped;
+  try {
+    localStorage.setItem(getWatchStorageKey(lessonId), String(clamped));
+  } catch {
+    // ignore storage quota errors
+  }
+};
+
+const isLessonVideoWatched = (lesson) => {
+  if (!lesson) return true;
+  if (!Array.isArray(lesson.video_urls) || lesson.video_urls.length === 0) return true;
+  return getStoredWatchPct(lesson.id) >= VIDEO_WATCH_THRESHOLD;
+};
+
+const currentLessonWatchPct = computed(() => {
+  if (!currentLesson.value) return 0;
+  return getStoredWatchPct(currentLesson.value.id);
+});
+
+const isCurrentLessonVideoWatched = computed(() => {
+  return isLessonVideoWatched(currentLesson.value);
+});
+
+const cleanupVideoTrackers = () => {
+  if (ytPollInterval) {
+    clearInterval(ytPollInterval);
+    ytPollInterval = null;
+  }
+  ytPlayers.forEach((p) => {
+    try {
+      if (p && typeof p.destroy === "function") p.destroy();
+    } catch {
+      // ignore
+    }
+  });
+  ytPlayers = [];
+};
+
+const ensureYouTubeApiLoaded = () => {
+  return new Promise((resolve) => {
+    if (window.YT && window.YT.Player) {
+      resolve();
+      return;
+    }
+    const prevCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevCallback === "function") prevCallback();
+      resolve();
+    };
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    }
+  });
+};
+
+const initLessonVideoTrackers = async () => {
+  cleanupVideoTrackers();
+  const lesson = currentLesson.value;
+  if (!lesson || !Array.isArray(lesson.video_urls) || lesson.video_urls.length === 0) return;
+  if (showTest.value) return;
+
+  await nextTick();
+  await ensureYouTubeApiLoaded();
+  if (!currentLesson.value || currentLesson.value.id !== lesson.id || showTest.value) return;
+
+  const lessonId = lesson.id;
+  if (!lessonWatchedSeconds[lessonId]) {
+    lessonWatchedSeconds[lessonId] = new Set();
+  }
+
+  lesson.video_urls.forEach((_, idx) => {
+    const elId = `yt-lesson-video-${lessonId}-${idx}`;
+    const iframeEl = document.getElementById(elId);
+    if (!iframeEl || !window.YT?.Player) return;
+    try {
+      const player = new window.YT.Player(elId);
+      ytPlayers.push(player);
+    } catch {
+      // ignore player init failure
+    }
+  });
+
+  if (ytPlayers.length > 0) {
+    ytPollInterval = setInterval(() => {
+      let totalDuration = 0;
+      ytPlayers.forEach((player, idx) => {
+        try {
+          if (typeof player.getDuration !== "function") return;
+          const dur = player.getDuration() || 0;
+          totalDuration += dur;
+          if (typeof player.getPlayerState === "function" && player.getPlayerState() === 1) {
+            const cur = Math.floor(player.getCurrentTime() || 0);
+            lessonWatchedSeconds[lessonId].add(`${idx}:${cur}`);
+          }
+        } catch {
+          // ignore cross-origin transient state
+        }
+      });
+      if (totalDuration > 0) {
+        const pct = Math.min(100, (lessonWatchedSeconds[lessonId].size / totalDuration) * 100);
+        if (pct > getStoredWatchPct(lessonId)) {
+          saveWatchPct(lessonId, pct);
+        }
+      }
+    }, 1000);
+  }
+};
+
 const isLessonCompleted = (course, lesson) => {
   if (!course || !lesson) return false;
+  if (!isLessonVideoWatched(lesson)) return false;
   if (lesson.isTestCompleted) return true;
   if (
     lesson.Test &&
@@ -1516,7 +1650,7 @@ const getCourseProgress = (course) => {
   return Math.round((done / course.Lessons.length) * 100);
 };
 
-const openCourse = async (course) => {
+const openCourse = async (course, targetLessonId = null, skipPush = false) => {
   const res = await api.get(`/courses/${course.id}`);
   if (res.data && res.data.Lessons) {
     res.data.Lessons.sort((a, b) => {
@@ -1530,6 +1664,7 @@ const openCourse = async (course) => {
       return (a.id || 0) - (b.id || 0);
     });
   }
+  currentView.value = "courses";
   activeCourse.value = res.data;
   showTest.value = false;
   showSolution.value = false;
@@ -1537,40 +1672,56 @@ const openCourse = async (course) => {
   const lessons = activeCourse.value.Lessons || [];
   if (lessons.length === 0) {
     currentLesson.value = null;
+    if (!skipPush) {
+      const path = `/student-dashboard/courses/${course.id}`;
+      if (route.path !== path) router.push(path);
+    }
     return;
   }
 
-  // Check saved progress: where student stopped
-  const prog = getStoredProgress(course.id);
   let targetLesson = null;
-
-  if (prog.lastLessonId) {
-    targetLesson = lessons.find((l) => l.id === prog.lastLessonId);
+  if (targetLessonId) {
+    targetLesson = lessons.find((l) => String(l.id) === String(targetLessonId));
   }
 
-  // If not found, find first uncompleted lesson
+  if (!targetLesson) {
+    const prog = getStoredProgress(course.id);
+    if (prog.lastLessonId) {
+      const saved = lessons.find((l) => l.id === prog.lastLessonId);
+      // If saved lesson is already completed, advance to first uncompleted lesson
+      if (saved && !isLessonCompleted(activeCourse.value, saved)) {
+        targetLesson = saved;
+      }
+    }
+  }
+
   if (!targetLesson) {
     targetLesson = lessons.find((l) => !isLessonCompleted(activeCourse.value, l));
   }
 
-  // Fallback to first lesson
   if (!targetLesson) {
     targetLesson = lessons[0];
   }
 
-  selectLesson(targetLesson);
+  selectLesson(targetLesson, skipPush);
 };
 
-const selectLesson = (lesson) => {
+const selectLesson = (lesson, skipPush = false) => {
   currentLesson.value = lesson;
   showTest.value = false;
   showSolution.value = false;
   showMobileLessons.value = false;
 
-  // Save last opened lesson where student stopped
   if (activeCourse.value && lesson) {
     const prog = getStoredProgress(activeCourse.value.id);
     saveStoredProgress(activeCourse.value.id, lesson.id, prog.completedLessonIds);
+    if (!skipPush) {
+      const path = `/student-dashboard/courses/${activeCourse.value.id}/${lesson.id}`;
+      if (route.path !== path) {
+        router.push(path);
+      }
+    }
+    initLessonVideoTrackers();
   }
 };
 
@@ -1619,12 +1770,19 @@ const goToNextLesson = () => {
 
 const markCurrentLessonDone = () => {
   if (!activeCourse.value || !currentLesson.value) return;
+  if (!isLessonVideoWatched(currentLesson.value)) {
+    toast.error(format(t("dashboard.videoWatchRequired"), { pct: currentLessonWatchPct.value }));
+    return;
+  }
   const prog = getStoredProgress(activeCourse.value.id);
   const completed = new Set(prog.completedLessonIds || []);
   completed.add(currentLesson.value.id);
+  const lessons = activeCourse.value.Lessons || [];
+  const idx = lessons.findIndex((l) => l.id === currentLesson.value.id);
+  const nextLessonId = idx >= 0 && idx < lessons.length - 1 ? lessons[idx + 1].id : currentLesson.value.id;
   saveStoredProgress(
     activeCourse.value.id,
-    currentLesson.value.id,
+    nextLessonId,
     Array.from(completed),
   );
   toast.success("Урок пройден! Прогресс обновлен");
@@ -1702,26 +1860,53 @@ const getEmbedUrl = (url) => {
   if (!url) return "";
   const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
   const match = url.match(regExp);
+  const origin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
   return match && match[2].length === 11
-    ? `https://www.youtube.com/embed/${match[2]}?rel=0&modestbranding=1&iv_load_policy=3&controls=1&showinfo=0&fs=0`
+    ? `https://www.youtube.com/embed/${match[2]}?enablejsapi=1&origin=${origin}&rel=0&modestbranding=1&iv_load_policy=3&controls=1&showinfo=0&fs=0`
     : url;
 };
 
 const startTest = () => {
+  cleanupVideoTrackers();
   showTest.value = true;
 };
 
-const openStandaloneTest = (test) => {
+const openStandaloneTest = (test, skipPush = false) => {
   if (test.coin_price > 0 && !test.isOwned) return;
+  currentView.value = "tests";
   isActiveTestTrial.value = false;
   activeTestId.value = test.id;
   showTest.value = true;
+  if (!skipPush) {
+    const path = `/student-dashboard/tests/${test.id}`;
+    if (route.path !== path) router.push(path);
+  }
 };
 
-const openTrialTest = (test) => {
+const openTrialTest = (test, skipPush = false) => {
+  currentView.value = "trial-test";
   isActiveTestTrial.value = true;
   activeTestId.value = test.id;
   showTest.value = true;
+  if (!skipPush) {
+    const path = `/student-dashboard/trial-test/${test.id}`;
+    if (route.path !== path) router.push(path);
+  }
+};
+
+const closeActiveTest = () => {
+  const targetSection = isActiveTestTrial.value ? "trial-test" : "tests";
+  activeTestId.value = null;
+  isActiveTestTrial.value = false;
+  showTest.value = false;
+  router.push(`/student-dashboard/${targetSection}`);
+};
+
+const onCoinsUpdated = (newTotalCoins) => {
+  if (newTotalCoins !== undefined && newTotalCoins !== null) {
+    user.value = { ...user.value, coins: newTotalCoins };
+    localStorage.setItem("user", JSON.stringify(user.value));
+  }
 };
 
 const buyTest = async (test) => {
@@ -1742,6 +1927,8 @@ const buyTest = async (test) => {
 };
 
 const onTestCompleted = async () => {
+  const wasTrial = isActiveTestTrial.value;
+  const wasStandaloneOrTrial = !!activeTestId.value;
   showTest.value = false;
   activeTestId.value = null;
   isActiveTestTrial.value = false;
@@ -1749,45 +1936,79 @@ const onTestCompleted = async () => {
   await fetchStandaloneTests();
   await fetchUser();
 
+  if (wasStandaloneOrTrial) {
+    const targetSection = wasTrial ? "trial-test" : "tests";
+    if (route.path !== `/student-dashboard/${targetSection}`) {
+      router.push(`/student-dashboard/${targetSection}`);
+    }
+    return;
+  }
+
   if (activeCourse.value) {
     const currentLessonId = currentLesson.value ? currentLesson.value.id : null;
+    let nextLessonId = currentLessonId;
     if (currentLessonId) {
-      const prog = getStoredProgress(activeCourse.value.id);
-      const completed = new Set(prog.completedLessonIds || []);
-      completed.add(currentLessonId);
-      saveStoredProgress(
-        activeCourse.value.id,
-        currentLessonId,
-        Array.from(completed),
-      );
-    }
-    await openCourse(activeCourse.value);
-
-    if (currentLessonId) {
-      const found = activeCourse.value.Lessons.find(
-        (l) => l.id === currentLessonId,
-      );
-      if (found) {
-        selectLesson(found);
+      const lessons = activeCourse.value.Lessons || [];
+      const curIdx = lessons.findIndex((l) => l.id === currentLessonId);
+      const hasNext = curIdx >= 0 && curIdx < lessons.length - 1;
+      if (isLessonVideoWatched(currentLesson.value)) {
+        const prog = getStoredProgress(activeCourse.value.id);
+        const completed = new Set(prog.completedLessonIds || []);
+        completed.add(currentLessonId);
+        nextLessonId = hasNext ? lessons[curIdx + 1].id : currentLessonId;
+        saveStoredProgress(
+          activeCourse.value.id,
+          nextLessonId,
+          Array.from(completed),
+        );
       }
     }
+    await openCourse(activeCourse.value, nextLessonId, false);
   }
 };
 
 const onTestCancel = () => {
+  const targetSection = isActiveTestTrial.value ? "trial-test" : "tests";
   showTest.value = false;
   activeTestId.value = null;
   isActiveTestTrial.value = false;
+  if (!activeCourse.value) {
+    router.push(`/student-dashboard/${targetSection}`);
+  } else {
+    initLessonVideoTrackers();
+  }
 };
 
 const onOpenTestAnalytics = async (resultId) => {
   showTest.value = false;
   activeTestId.value = null;
+  isActiveTestTrial.value = false;
   await fetchResults();
   await fetchStandaloneTests();
   await fetchUser();
   selectedAnalyticsResultId.value = resultId || null;
   currentView.value = "test-results";
+  const path = resultId
+    ? `/student-dashboard/test-results/${resultId}`
+    : "/student-dashboard/test-results";
+  if (route.path !== path) {
+    router.push(path);
+  }
+};
+
+const onSelectAnalyticsResult = (resultId) => {
+  selectedAnalyticsResultId.value = resultId;
+  const path = `/student-dashboard/test-results/${resultId}`;
+  if (route.path !== path) {
+    router.push(path);
+  }
+};
+
+const onClearAnalyticsResult = () => {
+  selectedAnalyticsResultId.value = null;
+  if (route.path !== "/student-dashboard/test-results") {
+    router.push("/student-dashboard/test-results");
+  }
 };
 
 const logout = () => {
@@ -1817,7 +2038,14 @@ const submitApp = async () => {
   appComment.value = "";
 };
 
+const nzmValidation = computed(() => validateNzmValues(nzmValues));
+const bilValidation = computed(() => validateBilScore(bilScoreValue.value));
+
 const calculateNzm = () => {
+  if (!nzmValidation.value.isValid) {
+    toast.error(t("calculator.fillAllNzm"));
+    return;
+  }
   const total = Object.values(nzmValues).reduce(
     (a, b) => (Number(a) || 0) + (Number(b) || 0),
     0,
@@ -1832,7 +2060,11 @@ const calculateNzm = () => {
 };
 
 const calculateBil = () => {
-  const score = bilScoreValue.value;
+  if (!bilValidation.value.isValid) {
+    toast.error(format(t("calculator.rangeError"), { max: BIL_MAX_SCORE }));
+    return;
+  }
+  const score = Number(bilScoreValue.value);
   bilResults.value = bilSchools
     .map((school) => ({
       ...school,
@@ -1840,43 +2072,6 @@ const calculateBil = () => {
     }))
     .sort((a, b) => b.percentage - a.percentage);
   calcShowResults.value = true;
-};
-
-const getNzmPercentage = (score, min) => {
-  const diff = score - min;
-  if (diff >= 30) return 100;
-  if (diff >= 25) return 90;
-  if (diff >= 20) return 85;
-  if (diff >= 15) return 80;
-  if (diff >= 11) return 75;
-  if (diff >= 6) return 70;
-  if (diff >= 1) return 65;
-  if (diff === 0) return 60;
-  if (diff >= -5) return 50;
-  if (diff >= -10) return 40;
-  if (diff >= -15) return 30;
-  if (diff >= -20) return 20;
-  if (diff >= -25) return 10;
-  if (diff >= -30) return 5;
-  return 0;
-};
-
-const getBilPercentage = (score, min) => {
-  const diff = score - min;
-  if (diff >= 15) return 100;
-  if (diff >= 12) return 90;
-  if (diff >= 9) return 85;
-  if (diff >= 6) return 80;
-  if (diff >= 3) return 75;
-  if (diff >= 1) return 70;
-  if (diff === 0) return 60;
-  if (diff >= -3) return 50;
-  if (diff >= -6) return 40;
-  if (diff >= -9) return 30;
-  if (diff >= -11) return 20;
-  if (diff >= -13) return 10;
-  if (diff >= -15) return 5;
-  return 0;
 };
 
 const getPercentageColor = (p) => {
@@ -1887,12 +2082,93 @@ const getPercentageColor = (p) => {
   return "red";
 };
 
-onMounted(() => {
-  fetchUser();
-  fetchCourses();
-  fetchResults();
-  fetchStandaloneTests();
-  fetchTrialTests();
+const VALID_SECTIONS = [
+  "courses",
+  "tests",
+  "test-results",
+  "results",
+  "trial-test",
+  "calculator",
+  "tariffs",
+];
+
+const syncStateFromRoute = async () => {
+  const section = route.params.section || "courses";
+  const itemId = route.params.itemId || null;
+  const subId = route.params.subId || null;
+
+  if (!VALID_SECTIONS.includes(section)) {
+    selectView("courses", true);
+    return;
+  }
+
+  if (section === "courses") {
+    currentView.value = "courses";
+    activeTestId.value = null;
+    isActiveTestTrial.value = false;
+    if (itemId) {
+      if (!activeCourse.value || String(activeCourse.value.id) !== String(itemId)) {
+        await openCourse({ id: itemId }, subId, true);
+      } else if (subId && (!currentLesson.value || String(currentLesson.value.id) !== String(subId))) {
+        const found = (activeCourse.value.Lessons || []).find((l) => String(l.id) === String(subId));
+        if (found) selectLesson(found, true);
+      }
+    } else {
+      activeCourse.value = null;
+      currentLesson.value = null;
+      cleanupVideoTrackers();
+    }
+  } else if (section === "tests") {
+    currentView.value = "tests";
+    activeCourse.value = null;
+    if (itemId) {
+      isActiveTestTrial.value = false;
+      activeTestId.value = itemId;
+      showTest.value = true;
+    } else {
+      activeTestId.value = null;
+      isActiveTestTrial.value = false;
+      showTest.value = false;
+    }
+  } else if (section === "trial-test") {
+    currentView.value = "trial-test";
+    activeCourse.value = null;
+    if (itemId) {
+      isActiveTestTrial.value = true;
+      activeTestId.value = itemId;
+      showTest.value = true;
+    } else {
+      activeTestId.value = null;
+      isActiveTestTrial.value = false;
+      showTest.value = false;
+    }
+  } else if (section === "test-results") {
+    currentView.value = "test-results";
+    activeCourse.value = null;
+    activeTestId.value = null;
+    isActiveTestTrial.value = false;
+    selectedAnalyticsResultId.value = itemId || null;
+  } else {
+    selectView(section, true);
+  }
+};
+
+watch(
+  () => route.fullPath,
+  () => {
+    syncStateFromRoute();
+  },
+);
+
+onMounted(async () => {
+  await Promise.all([
+    fetchUser(),
+    fetchCourses(),
+    fetchResults(),
+    fetchStandaloneTests(),
+    fetchTrialTests(),
+  ]);
+  await syncStateFromRoute();
   window.addEventListener("resize", checkMobile);
   document.addEventListener("fullscreenchange", handleFullscreenChange);
   document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
@@ -1900,6 +2176,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  cleanupVideoTrackers();
   window.removeEventListener("resize", checkMobile);
   document.removeEventListener("fullscreenchange", handleFullscreenChange);
   document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
@@ -3428,5 +3705,272 @@ onBeforeUnmount(() => {
   background: #f0fdf4;
   color: #166534;
   border: 1px solid #bbf7d0;
+}
+
+/* Video Watch Requirement Banner (>= 80%) */
+.video-watch-banner {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  color: #92400e;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.video-watch-banner.is-watched {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+.watch-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.watch-progress-bar {
+  width: 100%;
+  height: 7px;
+  background: rgba(15, 23, 42, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.watch-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #10b981);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* Cabinet Calculator Validation */
+.calc-input-error {
+  border-color: #ef4444 !important;
+  background: #fef2f2 !important;
+}
+.calc-field-error {
+  font-size: 0.78rem;
+  color: #dc2626;
+  font-weight: 600;
+  margin-top: 4px;
+  display: block;
+}
+.calc-hint-inline {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0;
+}
+.calc-inputs button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Past Test Review Modal (matching TestRunner.vue polished styles) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 14px;
+}
+.spinner {
+  width: 34px;
+  height: 34px;
+  border: 4px solid #f1f5f9;
+  border-top-color: #ff2e93;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.review-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filter-pill {
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #374151;
+}
+.filter-pill:hover {
+  background: #e5e7eb;
+}
+.filter-pill.active {
+  background: #ff2e93;
+  color: #ffffff;
+  border-color: #ff2e93;
+  box-shadow: 0 0 12px rgba(255, 46, 147, 0.35);
+}
+.filter-pill-error.active {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
+}
+.filter-pill-correct.active {
+  background: #10b981;
+  color: #ffffff;
+  border-color: #10b981;
+}
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.review-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e5e7eb;
+  border-left: 5px solid #9ca3af;
+  text-align: left;
+}
+.review-card.status-correct {
+  border-left-color: #10b981;
+}
+.review-card.status-error {
+  border-left-color: #ef4444;
+}
+.review-card.status-unanswered {
+  border-left-color: #f59e0b;
+}
+.review-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.review-q-num {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #6b7280;
+  text-transform: uppercase;
+}
+.badge-status {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.badge-success {
+  background: #d1fae5;
+  color: #065f46;
+}
+.badge-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.badge-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+.review-q-text {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+.review-image-wrap {
+  margin-bottom: 14px;
+}
+.review-q-image {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.review-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #fafafa;
+}
+.review-option.is-correct-target {
+  border: 2px solid #10b981;
+  background: #ecfdf5;
+  color: #065f46;
+  font-weight: 600;
+}
+.review-option.is-user-wrong {
+  border: 2px solid #ef4444;
+  background: #fef2f2;
+  color: #991b1b;
+  font-weight: 600;
+}
+.option-marker {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 800;
+  background: #e5e7eb;
+  color: #4b5563;
+  flex-shrink: 0;
+}
+.is-correct-target .option-marker {
+  background: #10b981;
+  color: #ffffff;
+}
+.is-user-wrong .option-marker {
+  background: #ef4444;
+  color: #ffffff;
+}
+.review-opt-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.review-opt-image {
+  max-height: 120px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.tag-pill {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tag-correct {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+.tag-wrong {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
 }
 </style>

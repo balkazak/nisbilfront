@@ -56,9 +56,39 @@
             </div>
           </div>
 
+          <!-- Per-Subject Score Breakdown -->
+          <div v-if="subjectScores.length > 0" class="subject-scores-box">
+            <h4 class="subject-scores-title">📚 {{ t("testRunner.subjectScoresTitle") }}</h4>
+            <div class="subject-scores-list">
+              <div
+                v-for="subj in subjectScores"
+                :key="subj.categoryId"
+                class="subject-score-row"
+              >
+                <div class="subject-score-top">
+                  <span class="subject-score-name">{{ getSubjectName(subj) }}</span>
+                  <div class="subject-score-right">
+                    <span class="subject-score-pts">
+                      <strong>{{ subj.score }}</strong> / {{ subj.maxScore }} {{ t("testRunner.pointsUnit") }}
+                    </span>
+                    <span class="subject-score-cnt">
+                      ({{ subj.correctCount }}/{{ subj.totalQuestions }})
+                    </span>
+                  </div>
+                </div>
+                <div class="subject-score-bar-track">
+                  <div
+                    class="subject-score-bar-fill"
+                    :style="{ width: subj.scorePct + '%' }"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="flex gap-4 justify-center mt-6 flex-wrap">
             <button
-              v-if="isStandalone && resultData?.id && resultData?.topicAnalysis?.length > 0"
+              v-if="(isStandalone || isTrial) && resultData?.id && resultData?.topicAnalysis?.length > 0"
               @click="openAnalytics"
               class="btn-analytics btn-lg"
             >
@@ -66,7 +96,7 @@
             </button>
             <button @click="finish" class="btn-primary btn-lg">
               {{
-                isStandalone
+                isStandalone || isTrial
                   ? t("testRunner.backToStandalone")
                   : t("testRunner.backToLesson")
               }}
@@ -121,9 +151,9 @@
             >
               <div class="review-card-header">
                 <div class="review-q-title">
-                  <span class="review-q-num">Вопрос #{{ q.order || qIndex + 1 }}</span>
+                  <span class="review-q-num">{{ t("testRunner.question") }} #{{ q.order || qIndex + 1 }}</span>
                   <span
-                    v-if="test.category === 'nis' || q.question_type"
+                    v-if="test.category === 'nis'"
                     class="nis-badge"
                     :class="q.question_type === 'sandyk_sippattama' ? 'badge-sandyk' : 'badge-standard'"
                   >
@@ -202,7 +232,7 @@
           <div class="flex justify-center mt-8 pb-10">
             <button @click="finish" class="btn-primary btn-lg">
               {{
-                isStandalone
+                isStandalone || isTrial
                   ? t("testRunner.backToStandalone")
                   : t("testRunner.backToLesson")
               }}
@@ -222,7 +252,7 @@
               {{ t("testRunner.scoringBIL") }}
             </div>
             <div v-else-if="test.category === 'nis'" class="scoring-info scoring-nis desktop-only">
-              {{ t("testRunner.scoringNIS") }}
+              {{ hasSandykQuestions ? t("testRunner.scoringNIS") : t("testRunner.scoringNISStandardOnly") }}
             </div>
             <div
               v-if="timeLeft !== null"
@@ -238,7 +268,7 @@
           {{ t("testRunner.scoringBIL") }}
         </div>
         <div v-else-if="test.category === 'nis'" class="scoring-info scoring-nis mobile-only mb-2">
-          {{ t("testRunner.scoringNIS") }}
+          {{ hasSandykQuestions ? t("testRunner.scoringNIS") : t("testRunner.scoringNISStandardOnly") }}
         </div>
 
         <!-- Sticky Question Navigator Bar -->
@@ -309,9 +339,9 @@
           <div class="options-list">
             <label
               v-for="(opt, oIndex) in question.options"
-              :key="oIndex"
+              :key="opt._origIndex !== undefined ? opt._origIndex : oIndex"
               class="option-label"
-              :class="{ selected: answers[question.id] === oIndex }"
+              :class="{ selected: answers[question.id] === (opt._origIndex !== undefined ? opt._origIndex : oIndex) }"
             >
               <div class="option-letter-badge">
                 {{ String.fromCharCode(65 + oIndex) }}
@@ -320,7 +350,7 @@
                 <input
                   type="radio"
                   :name="'q_' + question.id"
-                  :value="oIndex"
+                  :value="opt._origIndex !== undefined ? opt._origIndex : oIndex"
                   v-model="answers[question.id]"
                 />
                 <div class="custom-radio"></div>
@@ -340,9 +370,26 @@
       </div>
 
       <div class="footer-actions">
-        <button @click="submitTest" class="btn-primary btn-xl">
+        <button @click="requestFinishTest" class="btn-primary btn-xl">
           {{ t("testRunner.finishBtn") }}
         </button>
+      </div>
+    </div>
+
+    <!-- Unanswered Confirmation Modal -->
+    <div v-if="showConfirmModal" class="confirm-overlay" @click.self="showConfirmModal = false">
+      <div class="confirm-card">
+        <div class="confirm-icon">⚠️</div>
+        <h3>{{ t("testRunner.confirmFinishTitle") }}</h3>
+        <p>{{ format(t("testRunner.confirmFinishUnanswered"), { count: unansweredBeforeFinish }) }}</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-confirm-cancel" @click="showConfirmModal = false">
+            {{ t("testRunner.confirmFinishNo") }}
+          </button>
+          <button type="button" class="btn-primary" @click="confirmAndSubmit">
+            {{ t("testRunner.confirmFinishYes") }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -358,26 +405,59 @@ const props = defineProps({
   testId: { type: [Number, String], required: true },
   isStandalone: { type: Boolean, default: false },
   isTrial: { type: Boolean, default: false },
+  videoWatched: { type: Boolean, default: true },
 });
-const emit = defineEmits(["completed", "cancel", "open-analytics"]);
+const emit = defineEmits(["completed", "cancel", "open-analytics", "coins-updated"]);
 
 const toast = useToast();
-const { t, format } = useLanguage();
+const { t, format, currentLang } = useLanguage();
 
 const test = ref({ Questions: [] });
 const answers = ref({});
 const timeLeft = ref(null);
 const timer = ref(null);
 const showResult = ref(false);
+const showConfirmModal = ref(false);
 const resultData = ref(null);
 const questionsReview = ref([]);
 const reviewFilter = ref("all");
 const currentQuestionIndex = ref(0);
 
+const hasSandykQuestions = computed(() => {
+  return (test.value.Questions || []).some((q) => q.question_type === "sandyk_sippattama");
+});
+
 const answeredCount = computed(() => {
   if (!test.value.Questions) return 0;
   return Object.values(answers.value).filter((val) => val !== undefined && val !== null).length;
 });
+
+const unansweredBeforeFinish = computed(() => {
+  const total = test.value.Questions ? test.value.Questions.length : 0;
+  return Math.max(0, total - answeredCount.value);
+});
+
+const shuffleArray = (arr) => {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
+
+const requestFinishTest = () => {
+  if (unansweredBeforeFinish.value > 0) {
+    showConfirmModal.value = true;
+    return;
+  }
+  submitTest();
+};
+
+const confirmAndSubmit = () => {
+  showConfirmModal.value = false;
+  submitTest();
+};
 
 const scrollToQuestion = (questionId, index) => {
   currentQuestionIndex.value = index;
@@ -402,6 +482,32 @@ const errorCount = computed(() => {
 
 const unansweredCount = computed(() => {
   return questionsReview.value.filter((q) => q.userAnswer === null).length;
+});
+
+const getSubjectName = (subj) => {
+  const raw = currentLang.value === "kk"
+    ? subj.name_kk || subj.name_ru || ""
+    : subj.name_ru || subj.name_kk || "";
+  return raw
+    .replace(/\s*Тақырыптар\s*$/i, "")
+    .replace(/\s*\(Темы\)\s*$/i, "")
+    .trim();
+};
+
+const subjectScores = computed(() => {
+  const analysis = resultData.value?.topicAnalysis;
+  if (!Array.isArray(analysis) || analysis.length === 0) return [];
+  return analysis.map((cat) => {
+    const score = cat.score !== undefined ? cat.score : 0;
+    const maxScore = cat.maxScore !== undefined ? cat.maxScore : 0;
+    const scorePct = maxScore > 0 ? Math.max(0, Math.min(100, Math.round((score / maxScore) * 100))) : cat.percentage || 0;
+    return {
+      ...cat,
+      score,
+      maxScore,
+      scorePct,
+    };
+  });
 });
 
 const filteredQuestionsReview = computed(() => {
@@ -430,28 +536,31 @@ const formatTime = (s) => {
 
 const submitTest = async () => {
   if (timer.value) clearInterval(timer.value);
+  showConfirmModal.value = false;
 
   const user = localStorage.getItem("user");
-
-  const isTrialMode = props.isTrial || props.testId === "trial";
+  const token = localStorage.getItem("token");
 
   try {
-    if (user && !isTrialMode) {
+    if (user && token) {
+      // Logged-in users ALWAYS save results (including Trial tests!) so results & topic analytics persist
       const res = await api.post("/results", {
         testId: test.value.id,
         details: answers.value,
+        videoWatched: props.videoWatched,
       });
       resultData.value = res.data;
       questionsReview.value = res.data.questionsReview || [];
 
-      // Update local storage coins if earned
+      // Update local storage and emit immediately so sidebar coin counter updates right away
       if (res.data.totalCoins !== undefined) {
         const userData = JSON.parse(localStorage.getItem("user") || "{}");
         userData.coins = res.data.totalCoins;
         localStorage.setItem("user", JSON.stringify(userData));
+        emit("coins-updated", res.data.totalCoins);
       }
     } else {
-      // Trial test evaluation
+      // Guest trial test evaluation (not logged in)
       const res = await api.post("/results/trial", {
         testId: test.value.id,
         details: answers.value,
@@ -489,7 +598,17 @@ onMounted(async () => {
     } else {
       res = await api.get(`/tests/${props.testId}`);
     }
-    test.value = res.data;
+    const loaded = res.data;
+    if (Array.isArray(loaded.Questions)) {
+      // Shuffle question order and each question's options while preserving _origIndex for accurate scoring
+      loaded.Questions = shuffleArray(loaded.Questions).map((q) => ({
+        ...q,
+        options: Array.isArray(q.options)
+          ? shuffleArray(q.options.map((opt, idx) => ({ ...opt, _origIndex: idx })))
+          : [],
+      }));
+    }
+    test.value = loaded;
     if (test.value.time_limit) {
       timeLeft.value = test.value.time_limit * 60;
       timer.value = setInterval(() => {
@@ -1423,5 +1542,126 @@ onBeforeUnmount(() => {
 .btn-analytics:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 18px rgba(13, 148, 136, 0.4);
+}
+
+/* Confirm Finish Modal */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.confirm-card {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 28px 24px;
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+.confirm-icon {
+  font-size: 2.6rem;
+  margin-bottom: 10px;
+}
+.confirm-card h3 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  color: #0f172a;
+}
+.confirm-card p {
+  margin: 0 0 22px;
+  color: #475569;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.btn-confirm-cancel {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-confirm-cancel:hover {
+  background: #e2e8f0;
+}
+
+/* Per-Subject Score Breakdown on Result Card */
+.subject-scores-box {
+  margin-top: 22px;
+  padding: 16px 18px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  text-align: left;
+}
+.subject-scores-title {
+  margin: 0 0 12px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.subject-scores-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.subject-score-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.subject-score-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.subject-score-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #1e293b;
+}
+.subject-score-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+.subject-score-pts {
+  color: var(--primary-color);
+  font-weight: 700;
+}
+.subject-score-cnt {
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.subject-score-bar-track {
+  width: 100%;
+  height: 7px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.subject-score-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff2e93, #9333ea);
+  border-radius: 999px;
+  transition: width 0.4s ease;
 }
 </style>

@@ -385,78 +385,29 @@
       </div>
     </section>
 
-    <!-- LIVE EXPRESS CALCULATOR WIDGET -->
+    <!-- CALCULATOR CTA SECTION -->
     <section id="calc-preview" class="section-calc-preview">
       <div class="container">
-        <div class="calc-preview-card">
+        <div class="calc-preview-card calc-cta-clean">
           <div class="calc-preview-info">
             <div class="cyber-tag">{{ t("landing.calcTag") }}</div>
             <h2 class="calc-title">{{ t("landing.calcTitle") }}</h2>
             <p class="calc-subtitle">
               {{ currentLang === 'kk'
-                ? 'Мектеп түрін таңдап, болжамды балыңызды көрсетіңіз. Жүйе грантқа түсу мүмкіндігіңізді бірден есептейді.'
-                : 'Выберите целевую школу и укажите ориентировочный балл. Алгоритм моментально оценит ваши шансы на грант.'
+                ? 'Пәндер бойынша нақты баллдарыңызды енгізіп, Қазақстанның барлық 21 НЗМ (макс. 1500 балл) және 36 БИЛ (макс. 240 балл) мектебіне грантқа түсу ықтималдығын есептеңіз.'
+                : 'Введите ваши реальные баллы по предметам и рассчитайте вероятность поступления на грант во все 21 школу НИШ (макс. 1500 баллов) и 36 школ БИЛ (макс. 240 баллов).'
               }}
             </p>
 
-            <!-- School Switcher -->
-            <div class="calc-type-switch">
-              <button
-                :class="{ active: calcSchool === 'nzm' }"
-                @click="setCalcSchool('nzm')"
-              >
-                НИШ (NIS)
-              </button>
-              <button
-                :class="{ active: calcSchool === 'bil' }"
-                @click="setCalcSchool('bil')"
-              >
-                БИЛ (BIL)
-              </button>
-            </div>
-
-            <!-- Score Slider -->
-            <div class="calc-slider-block">
-              <div class="calc-slider-header">
-                <span>{{ currentLang === 'kk' ? 'Болжамды балл' : 'Ожидаемый балл' }}:</span>
-                <span class="calc-score-val">{{ calcScore }} {{ calcSchool === 'nzm' ? '/ 1400' : '/ 100' }}</span>
-              </div>
-              <input
-                type="range"
-                v-model.number="calcScore"
-                :min="calcSchool === 'nzm' ? 600 : 30"
-                :max="calcSchool === 'nzm' ? 1400 : 100"
-                step="5"
-                class="cyber-range-input"
-              />
+            <div class="calc-real-stats">
+              <div class="calc-stat-pill">🏛️ {{ currentLang === 'kk' ? 'НЗМ: 6 пән · 0–1500 балл · 21 мектеп' : 'НИШ: 6 предметов · 0–1500 баллов · 21 школа' }}</div>
+              <div class="calc-stat-pill">🏫 {{ currentLang === 'kk' ? 'БИЛ: 0–240 балл · 36 мектеп' : 'БИЛ: 0–240 баллов · 36 школ' }}</div>
             </div>
 
             <router-link to="/calculator" class="btn-cyber mt-4">
-              <span>{{ currentLang === 'kk' ? 'Пәндер бойынша толық калькулятор' : 'Открыть детальный калькулятор по предметам' }}</span>
+              <span>{{ currentLang === 'kk' ? 'Мүмкіндігіңді есепте' : 'Рассчитать шансы на грант' }}</span>
               <span>➔</span>
             </router-link>
-          </div>
-
-          <!-- Score Radar / Meter Gauge -->
-          <div class="calc-preview-gauge">
-            <div class="gauge-circle-outer">
-              <div class="gauge-circle-inner">
-                <div class="gauge-percent">{{ calcPercent }}%</div>
-                <div class="gauge-caption">{{ currentLang === 'kk' ? 'ТҮСУ ЫҚТИМАЛДЫҒЫ' : 'ШАНС НА ГРАНТ' }}</div>
-                <div class="gauge-status-badge" :class="gaugeStatusClass">
-                  {{ gaugeStatusText }}
-                </div>
-              </div>
-            </div>
-
-            <div class="gauge-school-targets">
-              <div class="target-title">{{ currentLang === 'kk' ? 'Қолжетімді мектептер' : 'Доступные школы' }}:</div>
-              <div class="target-list">
-                <span class="target-tag" v-for="school in recommendedSchools" :key="school">
-                  ✓ {{ school }}
-                </span>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -825,71 +776,6 @@ import MainHeader from "../components/MainHeader.vue";
 import { useLanguage } from "../composables/useLanguage";
 
 const { t, currentLang } = useLanguage();
-
-// Live Calculator Widget State
-const calcSchool = ref("nzm");
-const calcScore = ref(1180);
-
-const setCalcSchool = (school) => {
-  calcSchool.value = school;
-  calcScore.value = school === "nzm" ? 1180 : 85;
-};
-
-const calcPercent = computed(() => {
-  if (calcSchool.value === "nzm") {
-    // 600 to 1400 range
-    const clamped = Math.max(600, Math.min(1400, calcScore.value));
-    if (clamped >= 1250) return 99;
-    if (clamped >= 1150) return Math.round(85 + ((clamped - 1150) / 100) * 13);
-    if (clamped >= 1000) return Math.round(60 + ((clamped - 1000) / 150) * 24);
-    return Math.max(15, Math.round(((clamped - 600) / 400) * 58));
-  } else {
-    // 30 to 100 range
-    const clamped = Math.max(30, Math.min(100, calcScore.value));
-    if (clamped >= 90) return 98;
-    if (clamped >= 80) return Math.round(82 + ((clamped - 80) / 10) * 15);
-    if (clamped >= 65) return Math.round(55 + ((clamped - 65) / 15) * 26);
-    return Math.max(15, Math.round(((clamped - 30) / 35) * 39));
-  }
-});
-
-const gaugeStatusClass = computed(() => {
-  if (calcPercent.value >= 85) return "status-high";
-  if (calcPercent.value >= 60) return "status-mid";
-  return "status-low";
-});
-
-const gaugeStatusText = computed(() => {
-  if (currentLang.value === "kk") {
-    if (calcPercent.value >= 85) return "Жасыл аймақ: Жоғары мүмкіндік!";
-    if (calcPercent.value >= 60) return "Сары аймақ: Орташа мүмкіндік";
-    return "Қызыл аймақ: Дайындықты күшейту қажет";
-  } else {
-    if (calcPercent.value >= 85) return "Зеленая зона: Высокий шанс на грант!";
-    if (calcPercent.value >= 60) return "Желтая зона: Хороший потенциал";
-    return "Красная зона: Требуется усиленная подготовка";
-  }
-});
-
-const recommendedSchools = computed(() => {
-  if (calcSchool.value === "nzm") {
-    if (calcPercent.value >= 85) {
-      return ["НИШ ФМН Алматы", "НИШ Астана", "НИШ Шымкент", "НИШ Караганда"];
-    } else if (calcPercent.value >= 60) {
-      return ["НИШ ХБН Павлодар", "НИШ Кызылорда", "НИШ Тараз"];
-    } else {
-      return ["НИШ (Резервный список)"];
-    }
-  } else {
-    if (calcPercent.value >= 85) {
-      return ["БИЛ Астана №1", "БИЛ Алматы", "БИЛ Шымкент"];
-    } else if (calcPercent.value >= 60) {
-      return ["БИЛ Караганда", "БИЛ Актобе", "БИЛ Кызылорда"];
-    } else {
-      return ["БИЛ (Резерв)"];
-    }
-  }
-});
 
 // FAQ Accordion State
 const openFaq = ref(0);
@@ -2915,5 +2801,30 @@ onBeforeUnmount(() => {
     text-align: center;
     justify-content: center;
   }
+}
+
+.calc-cta-clean {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 820px;
+  margin: 0 auto;
+}
+.calc-real-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 20px 0 8px;
+}
+.calc-stat-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 46, 147, 0.3);
+  color: #e2e8f0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 </style>

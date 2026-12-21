@@ -43,7 +43,8 @@
           {{ t("admin.users") }}
         </button>
       </nav>
-      <div style="margin-top: auto">
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+        <LanguageSwitcher />
         <button @click="logout" class="btn-logout">
           {{ t("dashboard.logout") }}
         </button>
@@ -91,6 +92,7 @@ import GroupManagement from "../components/GroupManagement.vue";
 import CourseManagement from "../components/CourseManagement.vue";
 import TestManagement from "../components/TestManagement.vue";
 import ResultsView from "../components/ResultsView.vue";
+import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import { useLanguage } from "../composables/useLanguage";
 
 const router = useRouter();

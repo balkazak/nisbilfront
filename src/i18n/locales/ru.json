@@ -135,7 +135,9 @@
     "school": "Школа",
     "percentage": "Вероятность",
     "bilScore": "Балл БИЛ",
-    "enterBilScore": "Введите ваш балл БИЛ"
+    "enterBilScore": "Введите ваш балл БИЛ (0–240)",
+    "rangeError": "Введите число от 0 до {max}",
+    "fillAllNzm": "Заполните все 6 предметов (в пределах допустимых баллов)"
   },
   "trial": {
     "title": "Пробный Тест",
@@ -147,7 +149,16 @@
     "startBtn": "Начать Бесплатно",
     "developing": "Пробный тест находится в разработке.",
     "min": "мин",
-    "noTimer": "Без таймера"
+    "noTimer": "Без таймера",
+    "leadModalTitle": "Заполните заявку перед пробным тестом",
+    "leadModalSub": "Укажите ФИО и номер телефона, чтобы получить бесплатный доступ к пробному тесту.",
+    "fullNameLabel": "ФИО",
+    "fullNamePlaceholder": "Например: Иванов Иван Иванович",
+    "phoneLabel": "Номер телефона",
+    "fullNameError": "Введите ФИО (минимум 2 символа)",
+    "leadSubmitBtn": "Перейти к тесту",
+    "leadSubmitting": "Отправка...",
+    "leadCancelBtn": "Отмена"
   },
   "login": {
     "title": "Вход в систему",
@@ -202,7 +213,13 @@
     "filterOwned": "Доступные",
     "filterLocked": "Платные",
     "filterReset": "Сбросить",
-    "noTestsFound": "По выбранным фильтрам тесты не найдены."
+    "noTestsFound": "По выбранным фильтрам тесты не найдены.",
+    "errorReviewCol": "Разбор ошибок",
+    "viewErrorsBtn": "Смотреть ошибки",
+    "reviewModalTitle": "Разбор теста",
+    "closeBtn": "Закрыть",
+    "videoWatchRequired": "Чтобы получить монеты и отметить урок пройденным, посмотрите видео минимум на 80% (сейчас: {pct}%).",
+    "videoWatchedDone": "Видео просмотрено ({pct}%) — можно сдавать тест на монеты!"
   },
   "admin": {
     "courses": "Курсы",
@@ -328,6 +345,11 @@
     "error": "Ошибка",
     "scoringBIL": "Система BIL: правильно (+4), ошибка (-1), пропуск (0)",
     "scoringNIS": "Система НИШ: Стандарт (+10), Сандық сипаттама (+5)",
+    "scoringNISStandardOnly": "Система НИШ: каждый верный ответ (+10)",
+    "confirmFinishTitle": "Завершить тест?",
+    "confirmFinishUnanswered": "Осталось {count} вопросов без ответа. Вы уверены, что хотите завершить тест?",
+    "confirmFinishYes": "Завершить",
+    "confirmFinishNo": "Вернуться к вопросам",
     "earnedCoins": "Вы заработали {coins} монет!",
     "reviewTitle": "Разбор ошибок и ответы",
     "allQuestions": "Все вопросы",
@@ -342,7 +364,9 @@
     "notAnsweredBadge": "Вы не ответили",
     "correctStatus": "Верно",
     "errorStatus": "Ошибка",
-    "notAnsweredStatus": "Пропущено"
+    "notAnsweredStatus": "Пропущено",
+    "subjectScoresTitle": "Баллы по предметам",
+    "pointsUnit": "баллов"
   },
   "testManagement": {
     "title": "Управление Тестами",
@@ -408,6 +432,7 @@
     "thQuestions": "Кол-во вопросов",
     "thCorrect": "Правильно",
     "thWrong": "Неправильно",
+    "thUnanswered": "Без ответа",
     "thPercent": "%",
     "weakTopicsTitle": "Темы, требующие внимания (слабые места)",
     "weakTopicsEmpty": "Отличный результат! Слабых тем ниже 50% нет.",

@@ -135,7 +135,9 @@
     "school": "Мектеп",
     "percentage": "Ықтималдық",
     "bilScore": "БИЛ баллы",
-    "enterBilScore": "БИЛ баллыңызды енгізіңіз"
+    "enterBilScore": "БИЛ баллыңызды енгізіңіз (0–240)",
+    "rangeError": "0-ден {max}-ге дейінгі санды енгізіңіз",
+    "fillAllNzm": "Барлық 6 пәнді дұрыс шекте толтырыңыз"
   },
   "trial": {
     "title": "Сынақ тесті",
@@ -147,7 +149,16 @@
     "startBtn": "Тегін бастау",
     "developing": "Сынақ тесті әлі жасалып жатыр.",
     "min": "мин",
-    "noTimer": "Таймерсіз"
+    "noTimer": "Таймерсіз",
+    "leadModalTitle": "Сынақ тестіне өту үшін өтінімді толтырыңыз",
+    "leadModalSub": "Тегін сынақ тестін тапсыру үшін аты-жөніңіз бен телефон нөміріңізді енгізіңіз.",
+    "fullNameLabel": "Аты-жөні (ФИО)",
+    "fullNamePlaceholder": "Мысалы: Әлиев Арман Серікұлы",
+    "phoneLabel": "Телефон нөмірі",
+    "fullNameError": "Аты-жөніңізді толық енгізіңіз",
+    "leadSubmitBtn": "Тестті бастау",
+    "leadSubmitting": "Жіберілуде...",
+    "leadCancelBtn": "Бас тарту"
   },
   "login": {
     "title": "Жүйеге кіру",
@@ -202,7 +213,13 @@
     "filterOwned": "Қолжетімді",
     "filterLocked": "Ақылы",
     "filterReset": "Тазалау",
-    "noTestsFound": "Таңдалған сүзгі бойынша тесттер табылмады."
+    "noTestsFound": "Таңдалған сүзгі бойынша тесттер табылмады.",
+    "errorReviewCol": "Қателерді талдау",
+    "viewErrorsBtn": "Қателерді көру",
+    "reviewModalTitle": "Тестті талдау",
+    "closeBtn": "Жабу",
+    "videoWatchRequired": "Монета алу және сабақты өтілді деп белгілеу үшін видеоның кемінде 80%-ын көріңіз (қазір: {pct}%).",
+    "videoWatchedDone": "Видео қаралды ({pct}%) — тест тапсырып монета алуға болады!"
   },
   "admin": {
     "courses": "Курстар",
@@ -328,6 +345,11 @@
     "error": "Қате",
     "scoringBIL": "BIL жүйесі: дұрыс (+4), қате (-1), белгіленбеген (0)",
     "scoringNIS": "НЗМ жүйесі: Стандарт (+10), Сандық сипаттама (+5)",
+    "scoringNISStandardOnly": "НЗМ жүйесі: әр дұрыс жауап (+10)",
+    "confirmFinishTitle": "Тестті аяқтайсыз ба?",
+    "confirmFinishUnanswered": "{count} сұрақ жауапсыз қалды. Тестті аяқтайсыз ба?",
+    "confirmFinishYes": "Аяқтау",
+    "confirmFinishNo": "Сұрақтарға оралу",
     "earnedCoins": "Сіз {coins} монета таптыңыз!",
     "reviewTitle": "Қателерді талдау және жауаптар",
     "allQuestions": "Барлық сұрақтар",
@@ -342,7 +364,9 @@
     "notAnsweredBadge": "Жауап берілмеді",
     "correctStatus": "Дұрыс",
     "errorStatus": "Қате",
-    "notAnsweredStatus": "Өткізілген"
+    "notAnsweredStatus": "Өткізілген",
+    "subjectScoresTitle": "Пәндер бойынша балл",
+    "pointsUnit": "ұпай"
   },
   "testManagement": {
     "title": "Тесттерді басқару",
@@ -408,6 +432,7 @@
     "thQuestions": "Сұрақ саны",
     "thCorrect": "Дұрыс",
     "thWrong": "Қате",
+    "thUnanswered": "Жауапсыз",
     "thPercent": "%",
     "weakTopicsTitle": "Назар аударуды қажет ететін тақырыптар (әлсіз тұстар)",
     "weakTopicsEmpty": "Керемет нәтиже! 50%-дан төмен әлсіз тақырыптар жоқ.",

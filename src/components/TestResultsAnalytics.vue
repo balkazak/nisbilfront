@@ -56,6 +56,10 @@
               <span class="metric-label">{{ t("testAnalytics.wrongLabel") }}</span>
               <span class="metric-value text-red">{{ totalWrong }}</span>
             </div>
+            <div class="summary-metric">
+              <span class="metric-label">{{ t("testAnalytics.thUnanswered") }}</span>
+              <span class="metric-value text-amber">{{ totalUnanswered }}</span>
+            </div>
           </div>
         </div>
 
@@ -77,7 +81,7 @@
               class="weak-chip"
               @click="openTopicQuestions(item, item.categoryName)"
             >
-              <span class="weak-chip-name">{{ getLocalizedName(item) }}</span>
+              <span class="weak-chip-name">{{ item.categoryName }} · {{ getLocalizedName(item) }}</span>
               <span class="weak-chip-pct">{{ item.percentage }}%</span>
             </button>
           </div>
@@ -136,9 +140,14 @@
           >
             <div class="category-block-header">
               <h3 class="category-section-title">{{ getLocalizedName(group) }}</h3>
-              <span class="category-avg-badge" :class="getBadgeClass(group.percentage)">
-                {{ group.correctCount }}/{{ group.totalQuestions }} ({{ group.percentage }}%)
-              </span>
+              <div class="category-header-badges">
+                <span v-if="group.maxScore > 0" class="category-score-badge">
+                  {{ group.score ?? 0 }} / {{ group.maxScore }} {{ t("testRunner.pointsUnit") }}
+                </span>
+                <span class="category-avg-badge" :class="getBadgeClass(group.percentage)">
+                  {{ group.correctCount }}/{{ group.totalQuestions }} ({{ group.percentage }}%)
+                </span>
+              </div>
             </div>
 
             <div class="topic-table-wrap">
@@ -150,6 +159,7 @@
                     <th class="col-num">{{ t("testAnalytics.thQuestions") }}</th>
                     <th class="col-num">{{ t("testAnalytics.thCorrect") }}</th>
                     <th class="col-num">{{ t("testAnalytics.thWrong") }}</th>
+                    <th class="col-num">{{ t("testAnalytics.thUnanswered") }}</th>
                     <th class="col-bar">{{ t("testAnalytics.thPercent") }}</th>
                     <th class="col-action"></th>
                   </tr>
@@ -162,10 +172,13 @@
                     @click="openTopicQuestions(sub, getLocalizedName(group))"
                   >
                     <td class="col-idx font-bold">{{ sIdx + 1 }}</td>
-                    <td class="col-topic">{{ getLocalizedName(sub) }}</td>
+                    <td class="col-topic">
+                      <span class="topic-subject-prefix">{{ getLocalizedName(group) }} · </span>{{ getLocalizedName(sub) }}
+                    </td>
                     <td class="col-num">{{ sub.total }}</td>
                     <td class="col-num text-green font-semibold">{{ sub.correct }}</td>
                     <td class="col-num text-red font-semibold">{{ sub.wrong }}</td>
+                    <td class="col-num text-amber font-semibold">{{ sub.unanswered ?? 0 }}</td>
                     <td class="col-bar">
                       <div class="progress-bar-track">
                         <div
@@ -374,7 +387,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["go-to-tests", "clear-initial"]);
+const emit = defineEmits(["go-to-tests", "clear-initial", "select-result"]);
 
 const { t, currentLang } = useLanguage();
 const toast = useToast();
@@ -427,6 +440,7 @@ const fetchResultsList = async () => {
 
 const openResultDetail = async (resultId) => {
   selectedResultId.value = resultId;
+  emit("select-result", resultId);
   loadingDetail.value = true;
   detailData.value = null;
   topicFilter.value = "all";
@@ -460,11 +474,16 @@ const totalCorrect = computed(() => {
 
 const totalWrong = computed(() => {
   const list = detailData.value?.questionsReview || [];
-  return list.filter((q) => !q.isCorrect).length;
+  return list.filter((q) => !q.isCorrect && q.userAnswer !== null && q.userAnswer !== undefined).length;
+});
+
+const totalUnanswered = computed(() => {
+  const list = detailData.value?.questionsReview || [];
+  return list.filter((q) => q.userAnswer === null || q.userAnswer === undefined).length;
 });
 
 const overallAccuracy = computed(() => {
-  const total = totalCorrect.value + totalWrong.value;
+  const total = (detailData.value?.questionsReview || []).length;
   if (total === 0) return 0;
   return Math.round((totalCorrect.value / total) * 100);
 });
@@ -939,6 +958,21 @@ onMounted(() => {
   font-size: 0.82rem;
   font-weight: 800;
 }
+.category-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.category-score-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  background: #fdf2f8;
+  color: #db2777;
+  border: 1px solid #fbcfe8;
+}
 
 .topic-table-wrap {
   width: 100%;
@@ -983,6 +1017,11 @@ onMounted(() => {
   min-width: 220px;
   font-weight: 500;
   color: #1e293b;
+}
+.topic-subject-prefix {
+  color: #0d9488;
+  font-weight: 700;
+  font-size: 0.82rem;
 }
 .col-num {
   width: 96px;

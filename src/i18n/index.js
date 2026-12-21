@@ -4,8 +4,8 @@ import kk from './locales/kk.json';
 
 const i18n = createI18n({
   legacy: false, // use Composition API
-  locale: localStorage.getItem('lang') || 'ru',
-  fallbackLocale: 'ru',
+  locale: localStorage.getItem('lang') || 'kk',
+  fallbackLocale: 'kk',
   messages: {
     ru,
     kk,

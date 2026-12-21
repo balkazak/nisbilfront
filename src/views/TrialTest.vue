@@ -18,7 +18,7 @@
             v-for="test in trialTests"
             :key="test.id"
             class="trial-item-card"
-            @click="startTrial(test.id)"
+            @click="handleSelectTrial(test)"
           >
             <div class="trial-item-badges">
               <span class="trial-pill">✨ {{ t("testManagement.trialTag") }}</span>
@@ -54,20 +54,91 @@
         />
       </div>
     </main>
+
+    <!-- Guest Lead Gate Modal (required for unauthenticated users before taking a trial test) -->
+    <div v-if="showLeadModal" class="lead-modal-overlay" @click.self="closeLeadModal">
+      <div class="lead-modal-card animate-fade-in-up">
+        <button type="button" class="lead-close-btn" @click="closeLeadModal">&times;</button>
+        <div class="lead-badge">⚡ {{ t("trial.title") }}</div>
+        <h2 class="lead-title">{{ t("trial.leadModalTitle") }}</h2>
+        <p class="lead-sub">{{ t("trial.leadModalSub") }}</p>
+
+        <form @submit.prevent="submitLeadAndStart" class="lead-form">
+          <div class="lead-field">
+            <label>{{ t("trial.fullNameLabel") }} *</label>
+            <input
+              v-model="leadForm.fullName"
+              type="text"
+              :placeholder="t('trial.fullNamePlaceholder')"
+              required
+              minlength="2"
+              class="lead-input"
+            />
+          </div>
+
+          <div class="lead-field">
+            <label>{{ t("trial.phoneLabel") }} *</label>
+            <input
+              v-model="leadForm.phone"
+              type="tel"
+              @input="(e) => handlePhoneInput(e, leadForm, 'phone')"
+              maxlength="18"
+              placeholder="+7 (###) ### ## ##"
+              required
+              class="lead-input"
+            />
+          </div>
+
+          <p v-if="leadError" class="lead-error-msg">{{ leadError }}</p>
+
+          <div class="lead-actions">
+            <button type="button" class="btn-lead-cancel" @click="closeLeadModal">
+              {{ t("trial.leadCancelBtn") }}
+            </button>
+            <button type="submit" class="btn-lead-submit" :disabled="submittingLead">
+              {{ submittingLead ? t("trial.leadSubmitting") : t("trial.leadSubmitBtn") }} &rarr;
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import api from "../api";
 import MainHeader from "../components/MainHeader.vue";
 import TestRunner from "../components/TestRunner.vue";
 import { useLanguage } from "../composables/useLanguage";
+import { usePhoneMask } from "../composables/usePhoneMask";
+import { useToast } from "../composables/useToast";
 
 const { t } = useLanguage();
+const toast = useToast();
+const { handlePhoneInput, isValidPhoneNumber } = usePhoneMask();
+
 const trialTests = ref([]);
 const loading = ref(false);
 const selectedTrialId = ref(null);
+
+// Guest lead gate state
+const showLeadModal = ref(false);
+const pendingTrialTest = ref(null);
+const submittingLead = ref(false);
+const leadError = ref("");
+const leadForm = reactive({
+  fullName: "",
+  phone: "",
+});
+
+const isLoggedIn = () => {
+  return !!(localStorage.getItem("token") && localStorage.getItem("user"));
+};
+
+const hasSubmittedLead = () => {
+  return sessionStorage.getItem("nisbil_trial_lead_submitted") === "true";
+};
 
 const fetchTrialTests = async () => {
   loading.value = true;
@@ -75,7 +146,6 @@ const fetchTrialTests = async () => {
     const res = await api.get("/tests/trials");
     trialTests.value = Array.isArray(res.data) ? res.data : [];
   } catch (err) {
-    // Fallback if backend /tests/trials is not yet deployed
     try {
       const single = await api.get("/tests/trial");
       trialTests.value = single.data ? [single.data] : [];
@@ -87,8 +157,55 @@ const fetchTrialTests = async () => {
   }
 };
 
-const startTrial = (id) => {
-  selectedTrialId.value = id;
+const handleSelectTrial = (test) => {
+  if (isLoggedIn() || hasSubmittedLead()) {
+    selectedTrialId.value = test.id;
+    return;
+  }
+  pendingTrialTest.value = test;
+  leadError.value = "";
+  showLeadModal.value = true;
+};
+
+const closeLeadModal = () => {
+  showLeadModal.value = false;
+  pendingTrialTest.value = null;
+  leadError.value = "";
+};
+
+const submitLeadAndStart = async () => {
+  leadError.value = "";
+  const cleanName = (leadForm.fullName || "").trim();
+  if (cleanName.length < 2) {
+    leadError.value = t("trial.fullNameError");
+    return;
+  }
+  if (!isValidPhoneNumber(leadForm.phone)) {
+    leadError.value = t("tariffs.invalidPhone");
+    return;
+  }
+
+  submittingLead.value = true;
+  try {
+    await api.post("/leads/trial", {
+      fullName: cleanName,
+      phone: leadForm.phone,
+      testId: pendingTrialTest.value?.id || null,
+      testTitle: pendingTrialTest.value?.title || null,
+    });
+    sessionStorage.setItem("nisbil_trial_lead_submitted", "true");
+    const targetId = pendingTrialTest.value?.id;
+    showLeadModal.value = false;
+    pendingTrialTest.value = null;
+    if (targetId) {
+      selectedTrialId.value = targetId;
+    }
+  } catch (err) {
+    leadError.value = err.response?.data?.message || t("tariffs.error");
+    toast.error(leadError.value);
+  } finally {
+    submittingLead.value = false;
+  }
 };
 
 const onCompleted = () => {
@@ -285,6 +402,142 @@ onMounted(fetchTrialTests);
   }
 }
 
+/* Guest Lead Gate Modal */
+.lead-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 10, 20, 0.78);
+  backdrop-filter: blur(6px);
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.lead-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  background: #101626;
+  border: 1.5px solid rgba(255, 46, 147, 0.45);
+  border-radius: 24px;
+  padding: 32px 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 30px rgba(255, 46, 147, 0.2);
+  color: #f8fafc;
+}
+.lead-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.lead-close-btn:hover {
+  color: #ffffff;
+}
+.lead-badge {
+  display: inline-block;
+  background: rgba(255, 46, 147, 0.18);
+  color: #f472b6;
+  border: 1px solid rgba(255, 46, 147, 0.35);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+.lead-title {
+  margin: 0 0 8px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.3;
+}
+.lead-sub {
+  margin: 0 0 22px;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+.lead-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lead-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lead-field label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.lead-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-size: 1rem;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.lead-input:focus {
+  outline: none;
+  border-color: #ff2e93;
+  box-shadow: 0 0 0 3px rgba(255, 46, 147, 0.2);
+}
+.lead-error-msg {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.lead-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.btn-lead-cancel {
+  flex: 0.8;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-lead-submit {
+  flex: 1.4;
+  background: linear-gradient(135deg, #ff2e93 0%, #ff007a 55%, #9333ea 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-weight: 800;
+  font-size: 0.98rem;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(255, 46, 147, 0.4);
+}
+.btn-lead-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -296,7 +549,7 @@ onMounted(fetchTrialTests);
   }
 }
 .animate-fade-in-up {
-  animation: fadeInUp 0.6s ease forwards;
+  animation: fadeInUp 0.5s ease forwards;
 }
 .animate-fade-in {
   animation: fadeIn 0.4s ease forwards;
@@ -327,6 +580,10 @@ onMounted(fetchTrialTests);
   .trial-item-card {
     padding: 16px 14px;
     border-radius: 16px;
+  }
+  .lead-modal-card {
+    padding: 22px 16px;
+    border-radius: 18px;
   }
 }
 </style>

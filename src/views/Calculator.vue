@@ -40,12 +40,23 @@
                   :placeholder="t('calculator.enterScore')"
                   :max="field.max"
                   min="0"
+                  :class="{ 'input-error': nzmValidation.errors[field.id] }"
                 />
-                <span class="max-hint">max: {{ field.max }}</span>
+                <span v-if="nzmValidation.errors[field.id]" class="field-error-msg">
+                  {{ format(t("calculator.rangeError"), { max: field.max }) }}
+                </span>
+                <span v-else class="max-hint">0 – {{ field.max }}</span>
               </div>
             </div>
+            <p v-if="!nzmValidation.isValid" class="calc-hint-msg">
+              {{ t("calculator.fillAllNzm") }}
+            </p>
             <div class="form-actions">
-              <button class="btn-primary" @click="calculateNzm">
+              <button
+                class="btn-primary"
+                @click="calculateNzm"
+                :disabled="!nzmValidation.isValid"
+              >
                 {{ t("calculator.check") }}
               </button>
               <button class="btn-secondary" @click="resetNzm">
@@ -56,16 +67,26 @@
 
           <div v-if="activeTab === 'bil'" class="tab-content">
             <div class="form-group">
-              <label>{{ t("calculator.bilScore") }}</label>
+              <label>{{ t("calculator.bilScore") }} (0–{{ BIL_MAX_SCORE }})</label>
               <input
                 type="number"
                 v-model.number="bilScoreValue"
                 :placeholder="t('calculator.enterBilScore')"
                 min="0"
+                :max="BIL_MAX_SCORE"
+                :class="{ 'input-error': bilValidation.error }"
               />
+              <span v-if="bilValidation.error" class="field-error-msg">
+                {{ format(t("calculator.rangeError"), { max: BIL_MAX_SCORE }) }}
+              </span>
+              <span v-else class="max-hint">0 – {{ BIL_MAX_SCORE }}</span>
             </div>
             <div class="form-actions">
-              <button class="btn-primary" @click="calculateBil">
+              <button
+                class="btn-primary"
+                @click="calculateBil"
+                :disabled="!bilValidation.isValid"
+              >
                 {{ t("calculator.check") }}
               </button>
               <button class="btn-secondary" @click="resetBil">
@@ -142,72 +163,19 @@ import { ref, reactive, computed } from "vue";
 import { useToast } from "../composables/useToast";
 import MainHeader from "../components/MainHeader.vue";
 import { useLanguage } from "../composables/useLanguage";
+import {
+  BIL_MAX_SCORE,
+  nzmFields,
+  nzmSchools,
+  bilSchools,
+  getNzmPercentage,
+  getBilPercentage,
+  validateNzmValues,
+  validateBilScore,
+} from "../utils/calculatorData";
 
 const toast = useToast();
-const { t } = useLanguage();
-
-const nzmSchools = [
-  { name: "Almaty FM", totalMin: 1261 },
-  { name: "Almaty XB", totalMin: 1207 },
-  { name: "Aqtau XB", totalMin: 1094 },
-  { name: "Aqtobe FM", totalMin: 1113 },
-  { name: "Astana IB", totalMin: 1270 },
-  { name: "Astana FM", totalMin: 1255 },
-  { name: "Atyrau FM", totalMin: 1084 },
-  { name: "Karagandy XB", totalMin: 1013 },
-  { name: "Kokwetau FM", totalMin: 1027 },
-  { name: "Kostanay FM", totalMin: 936 },
-  { name: "Kyzylorda FM", totalMin: 1016 },
-  { name: "Oral FM", totalMin: 1040 },
-  { name: "Oskemen FM", totalMin: 970 },
-  { name: "Pavlodar FM", totalMin: 1022 },
-  { name: "Petropavl FM", totalMin: 894 },
-  { name: "Semei FM", totalMin: 903 },
-  { name: "Shymkent FM", totalMin: 1126 },
-  { name: "Shymkent XB", totalMin: 1091 },
-  { name: "Taldyqorgan", totalMin: 1065 },
-  { name: "Taraz", totalMin: 1048 },
-  { name: "Turkistan", totalMin: 1080 },
-];
-
-const bilSchools = [
-  { name: "Астана ұлдар БИЛ", totalMin: 206 },
-  { name: "Алматы ерлер БИЛ", totalMin: 196 },
-  { name: "Астана қыздар БИЛ", totalMin: 171 },
-  { name: "Шымкент ерлер БИЛ", totalMin: 170 },
-  { name: "Ақтөбе ерлер БИЛ", totalMin: 169 },
-  { name: "Құлсары ерлер БИЛ", totalMin: 167 },
-  { name: "Түркістан ерлер БИЛ", totalMin: 161 },
-  { name: "Атырау ерлер БИЛ", totalMin: 161 },
-  { name: "Есік ерлер БИЛ", totalMin: 158 },
-  { name: "Тараз қыздар БИЛ", totalMin: 154 },
-  { name: "Шымкент қыздар БИЛ", totalMin: 154 },
-  { name: "Талдықорған ерлер БИЛ", totalMin: 148 },
-  { name: "Тараз ерлер БИЛ", totalMin: 146 },
-  { name: "Көкшетау ерлер БИЛ", totalMin: 145 },
-  { name: "Ақтау ерлер БИЛ", totalMin: 143 },
-  { name: "Қызылорда ерлер БИЛ", totalMin: 143 },
-  { name: "Атырау қыздар БИЛ", totalMin: 142 },
-  { name: "Қарағанды ерлер БИЛ", totalMin: 139 },
-  { name: "Түркістан қыздар БИЛ", totalMin: 135 },
-  { name: "Орал ерлер БИЛ", totalMin: 133 },
-  { name: "Өскемен ерлер БИЛ", totalMin: 130 },
-  { name: "Қостанай ерлер БИЛ (RUS)", totalMin: 129 },
-  { name: "Қарағанды қыздар БИЛ", totalMin: 125 },
-  { name: "Павлодар ерлер БИЛ", totalMin: 125 },
-  { name: "Қызылорда қыздар БИЛ", totalMin: 123 },
-  { name: "Павлодар қыздар БИЛ", totalMin: 110 },
-  { name: "Жаңаөзен ерлер БИЛ", totalMin: 110 },
-  { name: "Көкшетау қыздар БИЛ", totalMin: 105 },
-  { name: "Семей ерлер БИЛ", totalMin: 100 },
-  { name: "Қызылорда БИЛ физмат", totalMin: 96 },
-  { name: "Қостанай ерлер БИЛ (KAZ)", totalMin: 96 },
-  { name: "Жезқазған ерлер БИЛ", totalMin: 91 },
-  { name: "Петропавл БИЛ", totalMin: 91 },
-  { name: "Екібастұз БИЛ", totalMin: 91 },
-  { name: "Щучинск IT БИЛ", totalMin: 90 },
-  { name: "Арыс ерлер БИЛ", totalMin: 73 },
-];
+const { t, format } = useLanguage();
 
 const activeTab = ref("nzm");
 const nzmValues = reactive({
@@ -223,14 +191,8 @@ const nzmResults = ref([]);
 const bilResults = ref([]);
 const showResults = ref(false);
 
-const nzmFields = [
-  { id: "mathematics", max: 400 },
-  { id: "numericalCharacteristics", max: 300 },
-  { id: "naturalScience", max: 200 },
-  { id: "kazakh", max: 200 },
-  { id: "russian", max: 200 },
-  { id: "english", max: 200 },
-];
+const nzmValidation = computed(() => validateNzmValues(nzmValues));
+const bilValidation = computed(() => validateBilScore(bilScoreValue.value));
 
 const totalScore = computed(() => {
   if (activeTab.value === "nzm") {
@@ -254,44 +216,11 @@ const totalCount = computed(() => {
   return activeTab.value === "nzm" ? nzmSchools.length : bilSchools.length;
 });
 
-const getNzmPercentage = (score, min) => {
-  const diff = score - min;
-  if (diff >= 30) return 100;
-  if (diff >= 25) return 90;
-  if (diff >= 20) return 85;
-  if (diff >= 15) return 80;
-  if (diff >= 11) return 75;
-  if (diff >= 6) return 70;
-  if (diff >= 1) return 65;
-  if (diff === 0) return 60;
-  if (diff >= -5) return 50;
-  if (diff >= -10) return 40;
-  if (diff >= -15) return 30;
-  if (diff >= -20) return 20;
-  if (diff >= -25) return 10;
-  if (diff >= -30) return 5;
-  return 0;
-};
-
-const getBilPercentage = (score, min) => {
-  const diff = score - min;
-  if (diff >= 15) return 100;
-  if (diff >= 12) return 90;
-  if (diff >= 9) return 85;
-  if (diff >= 6) return 80;
-  if (diff >= 3) return 75;
-  if (diff >= 1) return 70;
-  if (diff === 0) return 60;
-  if (diff >= -3) return 50;
-  if (diff >= -6) return 40;
-  if (diff >= -9) return 30;
-  if (diff >= -11) return 20;
-  if (diff >= -13) return 10;
-  if (diff >= -15) return 5;
-  return 0;
-};
-
 const calculateNzm = () => {
+  if (!nzmValidation.value.isValid) {
+    toast.error(t("calculator.fillAllNzm"));
+    return;
+  }
   const total = totalScore.value;
   nzmResults.value = nzmSchools
     .map((school) => ({
@@ -303,7 +232,11 @@ const calculateNzm = () => {
 };
 
 const calculateBil = () => {
-  const score = bilScoreValue.value;
+  if (!bilValidation.value.isValid) {
+    toast.error(format(t("calculator.rangeError"), { max: BIL_MAX_SCORE }));
+    return;
+  }
+  const score = Number(bilScoreValue.value);
   bilResults.value = bilSchools
     .map((school) => ({
       ...school,
@@ -619,5 +552,26 @@ const resetBil = () => {
   .form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.input-error {
+  border-color: #ef4444 !important;
+  background: #fef2f2 !important;
+}
+.field-error-msg {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #dc2626;
+  margin-top: 3px;
+}
+.calc-hint-msg {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin: 12px 0 0;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
 }
 </style>
